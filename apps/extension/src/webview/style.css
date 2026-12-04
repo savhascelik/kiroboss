@@ -1,0 +1,128 @@
+/* The canvas and HUD are game content with their own palette; panel chrome uses only --vscode-* theme variables. */
+:root {
+  --ink: rgba(244, 239, 250, 0.94);
+  --ink-soft: rgba(244, 239, 250, 0.56);
+  --ink-faint: rgba(244, 239, 250, 0.18);
+  --accent: #b59bff;
+  --frost: #bfeaff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #2a2230; }
+body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+#stage { position: fixed; inset: 0; }
+#scene { display: block; width: 100%; height: 100%; touch-action: none; }
+#scene.over-foe { cursor: crosshair; }
+#scene.mode-seed { cursor: copy; }
+.no-webgl { display: grid; place-items: center; color: var(--vscode-descriptionForeground); }
+[hidden] { display: none !important; }
+/* HUD (content) */
+#hud { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+.hud-block { position: absolute; top: 14px; min-width: 110px; }
+.hud-left { left: 16px; pointer-events: auto; cursor: help; }
+.hud-right { right: 16px; text-align: right; }
+.hud-label { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); }
+.hud-value { margin-top: 4px; font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+.hud-code {
+  transform-origin: right center;
+  transform: scale(calc(1 + var(--bump, 0) * 0.05));
+  text-shadow: 0 0 calc(var(--bump, 0) * 18px) rgba(181, 155, 255, 0.7);
+}
+.hud-sub { margin-top: 6px; font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.hud-gauge { margin-top: 8px; width: 110px; height: 2px; background: var(--ink-faint); overflow: hidden; }
+.hud-gauge-fill { height: 100%; background: var(--frost); transform-origin: left center; transition: transform 0.4s ease; }
+.hud-status {
+  position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: 0.06em; color: var(--ink-soft); white-space: nowrap;
+}
+.hud-status::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px;
+  border-radius: 50%; background: var(--ink-soft); vertical-align: 1px;
+}
+.hud-status[data-state='working']::before { background: var(--accent); animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: 0.25; } }
+.full-tab .hud-block { top: 20px; }
+.full-tab .hud-value { font-size: 26px; }
+.full-tab .hud-status { top: 24px; bottom: auto; }
+/* Dock (chrome) */
+#dock { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dock-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px; max-width: calc(100vw - 16px);
+  border: 1px solid var(--vscode-widget-border, transparent); border-radius: 10px;
+  background: var(--vscode-editorWidget-background); box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+.dock-btn {
+  position: relative; display: grid; place-items: center; width: 30px; height: 30px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--vscode-icon-foreground); cursor: pointer; opacity: 0.8;
+}
+.dock-btn:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
+.dock-btn.is-on { opacity: 1; background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground)); color: var(--vscode-focusBorder); }
+.dock-btn:focus-visible, .btn:focus-visible, .swatch:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.dock-nova::after {
+  content: ''; position: absolute; left: 7px; right: 7px; bottom: 3px; height: 2px; border-radius: 1px;
+  background: var(--vscode-progressBar-background); transform-origin: left center;
+  transform: scaleX(calc(1 - var(--cool, 0))); opacity: 0; transition: opacity 0.3s ease;
+}
+.dock-nova.is-cooling { opacity: 0.4; }
+.dock-nova.is-cooling::after { opacity: 0.9; }
+.dock-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--vscode-widget-border, var(--vscode-panel-border)); }
+.full-tab .dock-btn { width: 36px; height: 36px; }
+.tier-picker, .input {
+  font: inherit; padding: 3px 6px; border-radius: 2px;
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+}
+.tier-picker { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border-color: var(--vscode-dropdown-border); }
+/* Cards (chrome) */
+#overlay { position: absolute; left: 0; right: 0; top: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 10px; }
+.card {
+  pointer-events: auto; width: min(360px, 100%); max-height: calc(100vh - 150px); overflow: auto; padding: 12px 14px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px;
+  background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+}
+.card-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.card-sub { margin: 10px 0 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--vscode-descriptionForeground); }
+.card-text { margin: 0 0 8px; line-height: 1.45; }
+.card-note { margin: 6px 0 0; color: var(--vscode-descriptionForeground); }
+.card-paths { margin: 0 0 8px; padding: 6px 8px; list-style: none; font-family: var(--vscode-editor-font-family); font-size: 11px; background: var(--vscode-textCodeBlock-background); border-radius: 3px; word-break: break-all; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.btn {
+  font: inherit; padding: 4px 12px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; cursor: pointer;
+  color: var(--vscode-button-foreground); background: var(--vscode-button-background);
+}
+.btn:hover { background: var(--vscode-button-hoverBackground); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-secondary { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+.btn-secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.btn-small { padding: 1px 8px; margin-left: auto; }
+.link { font: inherit; padding: 0; border: 0; background: none; color: var(--vscode-textLink-foreground); cursor: pointer; }
+.link:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+.signin { display: flex; flex-direction: column; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--swatch); border: 2px solid transparent; outline-offset: 1px;
+}
+.swatch.is-on { border-color: var(--vscode-focusBorder); }
+.members, .board-list { margin: 0; padding: 0; list-style: none; }
+.members li, .board-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--swatch); }
+.board-rank { width: 22px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+.board-eff { margin-left: auto; font-variant-numeric: tabular-nums; }
+.board-list li.is-you { color: var(--vscode-textLink-foreground); }
+.hook-line { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); color: var(--vscode-descriptionForeground); }
+/* Duel HUD (content) */
+.duel-hud { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+.duel-side { position: absolute; top: 14px; width: 38%; }
+.duel-you { left: 16px; }
+.duel-them { right: 16px; text-align: right; }
+.duel-name { font-size: 11px; letter-spacing: 0.06em; color: var(--ink-soft); }
+.duel-hp { margin-top: 6px; height: 2px; background: var(--ink-faint); overflow: hidden; }
+.duel-hp-fill { height: 100%; background: var(--swatch, var(--frost)); transform-origin: left center; transition: transform 0.2s ease; }
+.duel-them .duel-hp-fill { transform-origin: right center; }
+.duel-pips { display: flex; gap: 4px; margin-top: 6px; }
+.duel-them .duel-pips { justify-content: flex-end; }
+.pip { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--ink-soft); }
+.pip.is-on { background: var(--frost); border-color: var(--frost); box-shadow: 0 0 6px var(--frost); }
+.duel-timer { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.duel-leave { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); pointer-events: auto; }

@@ -1,0 +1,112 @@
+import { StreamTail, WINDOW_STALE_MS, WindowRegistry, bossPaths, type WindowEntry } from '@kiro-boss/hook-core';
+import type { KiroEvent } from '@kiro-boss/protocol';
+import { mkdirSync } from 'node:fs';
+import * as vscode from 'vscode';
+import { MAX_EVENTS_PER_MESSAGE } from '../shared/messages.js';
+import { originFor, presenceWindows, tagEvent, type TagContext } from './tag.js';
+/**
+ * Hook stream -> webview. Tails `~/.kiro/kiro-boss/stream/*.jsonl` by byte offset
+ * (a node watcher plus a workspace file watcher that pokes it), registers this
+ * window so other windows see it at once, and tags each event with its origin.
+ * Runs only while the hook is installed.
+ */
+export interface StreamBridgeOptions {
+  models(): { ide: string | null; cli: string | null };
+  onEvents(events: KiroEvent[]): void;
+  onWindows(windows: Array<{ windowId: string }>): void;
+}
+const sanitizeId = (id: string) => (id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'window');
+export function windowFolders(): string[] {
+  return (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+}
+export class StreamBridge implements vscode.Disposable {
+  readonly windowId = sanitizeId(vscode.env.sessionId);
+  private tail: StreamTail | null = null;
+  private registry: WindowRegistry | null = null;
+  private watcher: vscode.FileSystemWatcher | null = null;
+  private readonly disposables: vscode.Disposable[] = [];
+  private others: WindowEntry[] = [];
+  /** Other windows whose own session already shows up on the field. */
+  private readonly withSession = new Set<string>();
+  private lastWindows = '';
+  constructor(private readonly options: StreamBridgeOptions) {}
+  get running(): boolean {
+    return this.tail !== null;
+  }
+  get presence(): Array<{ windowId: string }> {
+    return presenceWindows(this.others, this.withSession);
+  }
+  start(): void {
+    if (this.tail) return;
+    const paths = bossPaths();
+    mkdirSync(paths.streamDir, { recursive: true });
+    this.registry = new WindowRegistry({
+      windowId: this.windowId,
+      label: vscode.workspace.name ?? 'Kiro',
+      folders: windowFolders(),
+      onChange: (others) => this.setOthers(others),
+    });
+    this.registry.start();
+    this.others = this.registry.others();
+    this.tail = new StreamTail({ onEvents: (events) => this.receive(events) });
+    this.tail.start();
+    this.watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(paths.streamDir), '*.jsonl'));
+    const poke = () => this.tail?.poke();
+    this.watcher.onDidChange(poke);
+    this.watcher.onDidCreate(poke);
+    this.disposables.push(
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.restart()),
+    );
+    this.publishWindows();
+  }
+  stop(): void {
+    this.tail?.stop();
+    this.tail = null;
+    this.registry?.stop();
+    this.registry = null;
+    this.watcher?.dispose();
+    this.watcher = null;
+    for (const d of this.disposables.splice(0)) d.dispose();
+    this.others = [];
+    this.withSession.clear();
+    this.publishWindows();
+  }
+  dispose(): void {
+    this.stop();
+  }
+  private restart(): void {
+    this.stop();
+    this.start();
+  }
+  private setOthers(others: WindowEntry[]): void {
+    const live = new Set(others.map((o) => o.windowId));
+    for (const id of [...this.withSession]) if (!live.has(id)) this.withSession.delete(id);
+    this.others = others;
+    this.publishWindows();
+  }
+  private publishWindows(): void {
+    const windows = this.presence;
+    const key = windows.map((w) => w.windowId).join('|');
+    if (key === this.lastWindows) return;
+    this.lastWindows = key;
+    this.options.onWindows(windows);
+  }
+  private receive(events: KiroEvent[]): void {
+    if (events.length === 0) return;
+    const now = Date.now();
+    const others = this.others.filter((o) => now - o.heartbeatAt <= WINDOW_STALE_MS);
+    const models = this.options.models();
+    const ctx: TagContext = { eldest: this.registry?.isEldest() ?? true, ideModel: models.ide, cliModel: models.cli };
+    const folders = windowFolders();
+    const tagged: KiroEvent[] = [];
+    for (const event of events) {
+      const where = originFor(event.cwd, folders, others);
+      if (where.origin === 'other') this.withSession.add(where.windowId);
+      tagged.push(tagEvent(event, where, ctx));
+    }
+    this.publishWindows();
+    for (let i = 0; i < tagged.length; i += MAX_EVENTS_PER_MESSAGE) {
+      this.options.onEvents(tagged.slice(i, i + MAX_EVENTS_PER_MESSAGE));
+    }
+  }
+}

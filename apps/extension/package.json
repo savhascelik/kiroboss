@@ -1,12 +1,80 @@
 {
   "name": "@kiro-boss/extension",
+  "displayName": "Kiro Boss",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Phase 2: Kiro IDE extension that hosts the Kiro Boss webview. Ships as kiro-boss-1.0.0.vsix through a staged manifest.",
+  "description": "An autumn pumpkin-field action show that plays while Kiro works.",
   "license": "MIT",
+  "main": "./dist/extension.cjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "kiroBoss",
+          "title": "Kiro Boss",
+          "icon": "media/activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "kiroBoss": [
+        {
+          "type": "webview",
+          "id": "kiroBoss.arena",
+          "name": "Arena"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "kiroBoss.openFullArena",
+        "title": "Kiro Boss: Open Full Arena Tab"
+      },
+      {
+        "command": "kiroBoss.installHook",
+        "title": "Kiro Boss: Install Hook"
+      },
+      {
+        "command": "kiroBoss.removeHook",
+        "title": "Kiro Boss: Remove Hook"
+      },
+      {
+        "command": "kiroBoss.signOut",
+        "title": "Kiro Boss: Sign Out"
+      },
+      {
+        "command": "kiroBoss.toggleSound",
+        "title": "Kiro Boss: Toggle Sound"
+      }
+    ],
+    "configuration": {
+      "title": "Kiro Boss",
+      "properties": {
+        "kiroBoss.creditBudget": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "description": "Session budget in model-weighted estimated credits. Hooks carry no billing data: every prompt and tool call spends a fixed cost scaled by the active model (heavy 2.2x, balanced and Auto 1.0x, light 0.4x)."
+        },
+        "kiroBoss.arenaUrl": {
+          "type": "string",
+          "default": "wss://boss.flownie.com/ws",
+          "scope": "application",
+          "description": "WebSocket address of the online arena. Used only after you sign in from the Kiro Boss panel."
+        }
+      }
+    }
+  },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.webview.json"
+    "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.webview.json",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "@kiro-boss/game-engine": "workspace:*",

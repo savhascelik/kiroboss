@@ -1,0 +1,45 @@
+import type { WindowEntry } from '@kiro-boss/hook-core';
+import type { KiroEvent } from '@kiro-boss/protocol';
+import { describe, expect, it } from 'vitest';
+import { originFor, presenceWindows, tagEvent } from './tag.js';
+
+const tool: KiroEvent = { v: 1, at: 1, trigger: 'PostToolUse', sessionId: 'sess_a', cwd: 'C:/w/app', toolName: 'read_file', credits: 9 };
+const prompt: KiroEvent = { ...tool, trigger: 'UserPromptSubmit', prompt: 'go' };
+const ctx = { eldest: true, ideModel: 'model-large', cliModel: 'model-mini' };
+const entry = (windowId: string): WindowEntry => ({ v: 1, windowId, pid: 1, label: windowId, folders: [], startedAt: 1, heartbeatAt: 1 });
+
+describe('tagEvent', () => {
+  it('scores self events with the live IDE model weight', () => {
+    expect(tagEvent(prompt, { origin: 'self' }, ctx)).toMatchObject({ origin: 'self', scored: true, model: 'model-large', credits: 2.2 });
+    expect(tagEvent(tool, { origin: 'self' }, ctx).credits).toBe(0.44);
+    expect(tagEvent(tool, { origin: 'self' }, { ...ctx, ideModel: 'auto' }).credits).toBe(0.2);
+    expect(tagEvent(tool, { origin: 'self' }, { ...ctx, ideModel: null }).credits).toBe(0.2);
+    expect(tagEvent({ ...prompt, model: 'model-mini' }, { origin: 'self' }, ctx).credits).toBe(0.4);
+    expect(tagEvent({ ...tool, trigger: 'Stop' }, { origin: 'self' }, ctx).credits).toBe(0);
+  });
+  it('shows other windows unscored and without credits', () => {
+    const t = tagEvent(prompt, { origin: 'other', windowId: 'w2' }, ctx);
+    expect(t).toMatchObject({ origin: 'other', scored: false });
+    expect(t.credits).toBeUndefined();
+  });
+  it('scores CLI sessions only in the eldest window, with the CLI model', () => {
+    expect(tagEvent(prompt, { origin: 'cli' }, ctx)).toMatchObject({ origin: 'self', host: 'cli', scored: true, model: 'model-mini', credits: 0.4 });
+    const younger = tagEvent(prompt, { origin: 'cli' }, { ...ctx, eldest: false });
+    expect(younger).toMatchObject({ host: 'cli', scored: false });
+    expect(younger.credits).toBeUndefined();
+  });
+  it('never mutates the stream event', () => {
+    const copy = { ...tool };
+    tagEvent(tool, { origin: 'other', windowId: 'w' }, ctx);
+    expect(tool).toEqual(copy);
+  });
+});
+
+describe('originFor and presence', () => {
+  it('counts everything as self with no folder open', () => {
+    expect(originFor('C:/anywhere', [], [entry('w2')])).toEqual({ origin: 'self' });
+  });
+  it('lists other windows until their own session shows up', () => {
+    expect(presenceWindows([entry('w2'), entry('w3')], new Set(['w3']))).toEqual([{ windowId: 'w2' }]);
+  });
+});
