@@ -37,6 +37,7 @@ export interface RoundTrack {
   perfectDodges: number;
   hitsTaken: number;
   codeStolen: number;
+  /** Stolen Code won back by cutting the thief. A drop at the pause does not count. */
   codeRecovered: number;
   /** Field essence harvested this round. */
   essence: number;

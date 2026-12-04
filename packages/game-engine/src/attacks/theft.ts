@@ -29,7 +29,10 @@ export function stealFrom(world: World, foe: Foe, hero: Hero, share: number): nu
   return amount;
 }
 
-/** The thief drops what it stole: the Code flies to the lead hero as orbs. */
+/**
+ * The thief drops what it stole: the Code flies to the lead hero as orbs. This drop is not
+ * play, so it never counts toward `round.codeRecovered` (only cutting the thief does).
+ */
 export function releaseStolen(world: World, foe: Foe, flee: boolean): void {
   const stolen = foe.stolen;
   if (stolen <= 0) return;
@@ -37,7 +40,6 @@ export function releaseStolen(world: World, foe: Foe, flee: boolean): void {
   burstOrbs(world, foe.pos, heroId, stolen, orbCount(stolen));
   foe.stolen = 0;
   world.combat.recovered += stolen;
-  world.round.codeRecovered += stolen;
   emit(world, { type: 'recover', foeId: foe.id, heroId, value: stolen, x: foe.pos.x, z: foe.pos.z, flee });
 }
 

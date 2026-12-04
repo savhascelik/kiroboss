@@ -86,6 +86,32 @@ describe('recoverable Code theft', () => {
     expect(sumStolen(world)).toBe(0);
   });
 
+  it('grades only Code won back by cutting the thief, not the drop at Stop', () => {
+    const play = (cut: boolean) => {
+      const world = fieldWorld(6);
+      const hero = addHero(world, 0, 3);
+      const boss = addFoe(world, 'boss', 0, 0);
+      inFlight(world, hero, [10, 7, 5]);
+      stealFrom(world, boss, hero, 0.35);
+      if (cut) damageFoe(world, boss, 1000, hero);
+      markSessionStopped(world, 'sess_main');
+      runTicks(world, 60 * 10);
+      return world;
+    };
+    const dropped = play(false);
+    const cut = play(true);
+    expect(dropped.round.codeRecovered).toBe(0);
+    expect(dropped.lastRound?.codeRecovered).toBe(0);
+    expect(dropped.combat.recovered).toBe(7);
+    expect(dropped.stats.code).toBe(22);
+    expect(dropped.stats.pendingCode).toBe(120);
+    expect(cut.round.codeRecovered).toBe(7);
+    expect(cut.lastRound?.codeRecovered).toBe(7);
+    // Uncut: 0 recovery + 2 unhit = 2 points (C). Cut: 2 + 2 = 4 points (B).
+    expect(dropped.lastRound?.grade).toBe('C');
+    expect(cut.lastRound?.grade).toBe('B');
+  });
+
   it('keeps stolen - recovered equal to the Code foes hold at every tick', () => {
     const world = fieldWorld(5);
     const pinned = addHero(world, 0, 3);
