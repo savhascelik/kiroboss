@@ -2,7 +2,7 @@ import { StreamTail, WINDOW_STALE_MS, WindowRegistry, bossPaths, type WindowEntr
 import type { KiroEvent } from '@kiro-boss/protocol';
 import { mkdirSync } from 'node:fs';
 import * as vscode from 'vscode';
-import { MAX_EVENTS_PER_MESSAGE } from '../shared/messages.js';
+import { MAX_EVENTS_PER_MESSAGE, type WindowRef } from '../shared/messages.js';
 import { originFor, presenceWindows, tagEvent, type TagContext } from './tag.js';
 /**
  * Hook stream -> webview. Tails `~/.kiro/kiro-boss/stream/*.jsonl` by byte offset
@@ -13,7 +13,7 @@ import { originFor, presenceWindows, tagEvent, type TagContext } from './tag.js'
 export interface StreamBridgeOptions {
   models(): { ide: string | null; cli: string | null };
   onEvents(events: KiroEvent[]): void;
-  onWindows(windows: Array<{ windowId: string }>): void;
+  onWindows(windows: WindowRef[]): void;
   /** The set of other live windows changed, so the eldest window may have changed. */
   onLeader(): void;
 }
@@ -39,7 +39,7 @@ export class StreamBridge implements vscode.Disposable {
   get leader(): boolean {
     return this.registry?.isEldest() ?? true;
   }
-  get presence(): Array<{ windowId: string }> {
+  get presence(): WindowRef[] {
     return presenceWindows(this.others, this.withSession);
   }
   start(): void {
@@ -98,7 +98,7 @@ export class StreamBridge implements vscode.Disposable {
   }
   private publishWindows(): void {
     const windows = this.presence;
-    const key = windows.map((w) => w.windowId).join('|');
+    const key = windows.map((w) => `${w.windowId}:${w.folder ?? ''}`).join('|');
     if (key === this.lastWindows) return;
     this.lastWindows = key;
     this.options.onWindows(windows);

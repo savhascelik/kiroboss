@@ -11,7 +11,8 @@
     "vscode": "^1.100.0"
   },
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:kiroBoss.fullArena"
   ],
   "contributes": {
     "viewsContainers": {
@@ -38,6 +39,10 @@
         "title": "Kiro Boss: Open Full Arena Tab"
       },
       {
+        "command": "kiroBoss.openArenaWindow",
+        "title": "Kiro Boss: Open Arena in New Window"
+      },
+      {
         "command": "kiroBoss.installHook",
         "title": "Kiro Boss: Install Hook"
       },
@@ -62,6 +67,11 @@
           "default": 100,
           "minimum": 1,
           "description": "Session budget in model-weighted estimated credits. Hooks carry no billing data: every prompt and tool call spends a fixed cost scaled by the active model (heavy 2.2x, balanced and Auto 1.0x, light 0.4x)."
+        },
+        "kiroBoss.whispers": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a small word next to each new pumpkin (write, read, shell, web, mcp, workflow, test)."
         },
         "kiroBoss.arenaUrl": {
           "type": "string",

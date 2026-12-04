@@ -76,6 +76,54 @@
 .duel-card-sub { margin-top: 6px; font-size: 12px; color: var(--ink-soft); }
 .duel-card-note { margin-top: 10px; font-size: 10px; letter-spacing: 0.08em; color: var(--ink-faint); }
 .in-duel .hud-block { opacity: 0.55; }
+.duel-weapon { font-size: 10px; letter-spacing: 0.08em; color: var(--ink-faint); }
+/* Weapon choice before a duel, the round summary card and the replay tag. */
+.weapon-pick, .round-card {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(18, 14, 24, 0.78);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+}
+.weapon-title, .round-title { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); margin: 0 2px 10px; }
+.weapon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.weapon-btn {
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.weapon-btn:hover { background: rgba(255, 255, 255, 0.09); }
+.weapon-btn.is-on { background: rgba(181, 155, 255, 0.18); }
+.weapon-btn:focus-visible, .replay-tag:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.round-card { cursor: pointer; }
+.round-line { display: flex; justify-content: space-between; padding: 3px 2px; font-variant-numeric: tabular-nums; }
+.round-label { color: var(--ink-soft); }
+.replay-tag {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.words-row { margin-top: 8px; }
 @media (max-width: 560px) {
   .duel-bar { grid-template-columns: 110px auto 110px; gap: 12px; top: 74px; }
 }

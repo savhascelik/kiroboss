@@ -10,6 +10,15 @@ export function watchBudget(onChange: (credits: number) => void): vscode.Disposa
     if (e.affectsConfiguration('kiroBoss.creditBudget')) onChange(readBudget());
   });
 }
+/** Small whisper words next to new pumpkins (`kiroBoss.whispers`, on by default). */
+export function readWhispers(): boolean {
+  return vscode.workspace.getConfiguration('kiroBoss').get<unknown>('whispers') !== false;
+}
+export function watchWhispers(onChange: (on: boolean) => void): vscode.Disposable {
+  return vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration('kiroBoss.whispers')) onChange(readWhispers());
+  });
+}
 /** Arena address (`kiroBoss.arenaUrl`, application scope so a workspace cannot redirect it). */
 export function readArenaUrl(fallback: string): string {
   const value = vscode.workspace.getConfiguration('kiroBoss').get<unknown>('arenaUrl');

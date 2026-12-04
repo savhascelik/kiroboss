@@ -13,6 +13,7 @@ const init: InitState = {
   online: { status: 'off' },
   windows: [{ windowId: 'w1' }],
   fullTab: false,
+  whispers: true,
 };
 
 const hostMessages: HostMessage[] = [

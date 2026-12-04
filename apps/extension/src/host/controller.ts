@@ -3,7 +3,7 @@ import { ARENA_URL, isOnlineColor, matches, HANDLE_PATTERN, type OnlineColor } f
 import * as vscode from 'vscode';
 import type { HostMessage, InitState, OnlineState, SetupState, WebviewMessage } from '../shared/messages.js';
 import { ArenaLink } from './arena-link.js';
-import { readArenaUrl, readBudget, watchBudget } from './credits.js';
+import { readArenaUrl, readBudget, readWhispers, watchBudget, watchWhispers } from './credits.js';
 import { loadIdentity, type Identity } from './identity.js';
 import { ModelSource } from './model-source.js';
 import { ScoreFile } from './score-store.js';
@@ -84,6 +84,7 @@ export class Controller implements vscode.Disposable {
       this.bridge,
       this.status,
       watchBudget((credits) => this.views.broadcast({ type: 'budget', credits })),
+      watchWhispers((on) => this.views.broadcast({ type: 'whispers', on })),
       vscode.workspace.onDidGrantWorkspaceTrust(() => this.setup.refresh()),
     );
   }
@@ -127,6 +128,7 @@ export class Controller implements vscode.Disposable {
       online: this.online,
       windows: this.bridge.presence,
       fullTab: view.fullTab,
+      whispers: readWhispers(),
     };
   }
   private onSetup(setup: SetupState): void {
