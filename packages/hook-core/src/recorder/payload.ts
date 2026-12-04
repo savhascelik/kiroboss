@@ -44,20 +44,34 @@ function responseText(response: unknown): string {
   }
 }
 
+/** The exit code a tool response reports at its end, if any. */
+export function exitCodeOf(response: unknown): number | undefined {
+  // A JSON-encoded response ends in escaped newlines, quotes and brackets after the exit code.
+  const match = EXIT_CODE.exec(responseText(response).replace(/(?:\\[nr]|["'}\]\s])+$/, ''));
+  return match ? Number(match[1]) : undefined;
+}
+
 /** pass/fail when the tool call ran a test command and reported its exit code. */
 export function testOutcome(input: Record<string, unknown> | null, response: unknown): TestOutcome | undefined {
   const command = input ? text(input.command) ?? text(input.cmd) : undefined;
   if (!command || !TEST_COMMAND.test(command)) return undefined;
-  // A JSON-encoded response ends in escaped newlines, quotes and brackets after the exit code.
-  const match = EXIT_CODE.exec(responseText(response).replace(/(?:\\[nr]|["'}\]\s])+$/, ''));
-  if (!match) return undefined;
-  return Number(match[1]) === 0 ? 'pass' : 'fail';
+  const code = exitCodeOf(response);
+  if (code === undefined) return undefined;
+  return code === 0 ? 'pass' : 'fail';
+}
+
+/** pass/fail of any shell tool call, from its exit code only. Command and output are never kept. */
+export function shellOutcome(toolName: string | undefined, response: unknown): TestOutcome | undefined {
+  if (toolCategory(toolName) !== 'shell') return undefined;
+  const code = exitCodeOf(response);
+  if (code === undefined) return undefined;
+  return code === 0 ? 'pass' : 'fail';
 }
 
 /**
  * Turns a hook payload into a safe stream event. Keeps metadata only:
- * tool_input and tool_response are read for a basename, a line count and a
- * test outcome, and never stored. Returns null when no session id is known.
+ * tool_input and tool_response are read for a basename, a line count, a test
+ * outcome and a shell exit outcome, and never stored. Returns null when no session id is known.
  */
 export function toEvent(payload: Record<string, unknown>, context: PayloadContext): KiroEvent | null {
   const sessionId = text(payload.session_id, 200) ?? text(context.envSessionId, 200);
@@ -77,6 +91,8 @@ export function toEvent(payload: Record<string, unknown>, context: PayloadContex
     if (filePath) event.filePath = filePath;
     const test = testOutcome(input, payload.tool_response);
     if (test) event.test = test;
+    const shell = shellOutcome(toolName, payload.tool_response);
+    if (shell) event.shell = shell;
     if (!context.inGit && toolCategory(toolName) === 'write') {
       const lines = linesFromToolInput(input);
       if (lines > 0) event.lines = lines;

@@ -136,6 +136,39 @@ describe('recorder contract', () => {
   });
 });
 
+describe('recorder shell outcome', () => {
+  it('records pass/fail from the exit code only, never the command or output', () => {
+    const tool = (command: string, response: unknown) => ({ session_id: 'sess_shell', cwd: plain, tool_name: 'execute_pwsh', tool_input: { command }, tool_response: response });
+    run(['PostToolUse'], tool('git push MARKER_CMD_FAIL', 'MARKER_OUT_FAIL denied\nExit Code: 1'));
+    run(['PostToolUse'], tool('ls MARKER_CMD_PASS', { output: 'MARKER_OUT_PASS ok\nExit Code: 0' }));
+    run(['PostToolUse'], tool('echo MARKER_CMD_NONE', 'MARKER_OUT_NONE no code here'));
+    run(['PostToolUse'], { session_id: 'sess_shell', cwd: plain, tool_name: 'read_file', tool_input: { path: 'a.ts' }, tool_response: 'MARKER_READ\nExit Code: 1' });
+    const file = readFileSync(join(bossPaths().streamDir, safeSessionFile('sess_shell')), 'utf8');
+    expect(file).not.toContain('MARKER_');
+    const [fail, pass, none, read] = streamOf('sess_shell');
+    expect(fail).toMatchObject({ toolName: 'execute_pwsh', shell: 'fail' });
+    expect(fail).not.toHaveProperty('test');
+    expect(pass).toMatchObject({ shell: 'pass' });
+    expect(none).not.toHaveProperty('shell');
+    expect(read).not.toHaveProperty('shell');
+  });
+
+  it('prints nothing and exits 0 on bad shell payloads', () => {
+    const cases: unknown[] = [
+      { session_id: 'sess_shell_bad', cwd: plain, tool_name: 'execute_pwsh', tool_input: { command: 'x' }, tool_response: { nested: { deep: [1, 2, { a: null }] } } },
+      { session_id: 'sess_shell_bad', cwd: plain, tool_name: 'execute_pwsh', tool_input: { command: 'x' }, tool_response: `${'y'.repeat(1024 * 1024)}\nExit Code: 1` },
+      '{"session_id":"sess_shell_bad","tool_name":"execute_pwsh","tool_response":"Exit Code: 0',
+    ];
+    for (const payload of cases) {
+      const result = run(['PostToolUse'], payload);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+    }
+    for (const line of streamOf('sess_shell_bad')) expect(JSON.stringify(line).length).toBeLessThan(2000);
+  });
+});
+
 describe('recorder budget', () => {
   function median(args: string[], payload: unknown): number {
     const times: number[] = [];

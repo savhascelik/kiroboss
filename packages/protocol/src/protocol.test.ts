@@ -37,6 +37,14 @@ describe('parseEventLine', () => {
     expect(parseEventLine(JSON.stringify({ ...base, origin: 'elsewhere' }))).toBeNull();
     expect(parseEventLine(JSON.stringify({ ...base, scored: 'yes' }))).toBeNull();
   });
+
+  it('accepts a shell pass/fail outcome and rejects other values', () => {
+    expect(parseEventLine(JSON.stringify({ ...base, shell: 'pass' }))?.shell).toBe('pass');
+    expect(parseEventLine(JSON.stringify({ ...base, shell: 'fail' }))?.shell).toBe('fail');
+    expect(parseEventLine(JSON.stringify({ ...base, shell: 'maybe' }))).toBeNull();
+    expect(parseEventLine(JSON.stringify({ ...base, shell: 1 }))).toBeNull();
+    expect(parseEventLine(JSON.stringify({ ...base, shell: null }))).toBeNull();
+  });
 });
 
 describe('toolCategory', () => {

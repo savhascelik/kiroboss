@@ -4,7 +4,8 @@ Node-only code that connects Kiro's hooks to the game. No `vscode` import. Every
 ## Recorder (`dist/recorder.mjs`, copied to `~/.kiro/kiro-boss/recorder.mjs`)
 - One bundled ESM file (`pnpm --filter @kiro-boss/hook-core build`) that imports only `node:` modules.
 - Prints nothing to stdout or stderr and always exits 0. Reads STDIN with a 3 s timeout. Stays under 250 ms per event (Node startup plus a few ms).
-- Appends one JSON line to `~/.kiro/kiro-boss/stream/<safe session id>.jsonl`. Keeps only metadata: `sessionId`, `cwd`, `toolName`, the `filePath` basename, a `test` outcome, `brief`, and `lines` for write tools in non-git folders. `tool_input` and `tool_response` are never stored.
+- Appends one JSON line to `~/.kiro/kiro-boss/stream/<safe session id>.jsonl`. Keeps only metadata: `sessionId`, `cwd`, `toolName`, the `filePath` basename, a `test` outcome, a `shell` outcome, `brief`, and `lines` for write tools in non-git folders. `tool_input` and `tool_response` are never stored.
+- Shell tools (recorder revision 2) add `shell: 'pass' | 'fail'` from the reported exit code only; the command text and its output are never stored.
 - Prompts are redacted (keys, tokens, passwords, e-mail addresses, long hex and base64 runs) and cut to 200 characters. If redaction fails, the prompt is dropped (`prompt: null, promptRedactionFailed: true`).
 - Home is resolved with `fs.realpathSync.native`, so Windows short paths never reach file watchers.
 

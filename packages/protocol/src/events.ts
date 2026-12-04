@@ -34,6 +34,11 @@ export interface KiroEvent {
   filePath?: string;
   test?: TestOutcome;
   /**
+   * Pass or fail of a shell command, read from its exit code only. The command
+   * text and its output are never stored.
+   */
+  shell?: TestOutcome;
+  /**
    * Lines written: counted from a write tool's input in non-git folders, or the
    * line delta of a GitContribution. Content is never stored.
    */
@@ -78,6 +83,7 @@ export function isKiroEvent(value: unknown): value is KiroEvent {
     return false;
   }
   if (value.test !== undefined && value.test !== 'pass' && value.test !== 'fail') return false;
+  if (value.shell !== undefined && value.shell !== 'pass' && value.shell !== 'fail') return false;
   if (value.host !== undefined && value.host !== 'ide' && value.host !== 'cli') return false;
   if (value.lines !== undefined && !(typeof value.lines === 'number' && value.lines >= 0)) {
     return false;

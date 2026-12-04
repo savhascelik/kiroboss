@@ -5,7 +5,9 @@ import {
   installHook,
   installTargets,
   pruneStream,
+  RECORDER_REVISION,
   removeHook,
+  updateOfferKey,
   type NodeCheck,
 } from '@kiro-boss/hook-core';
 import { existsSync } from 'node:fs';
@@ -45,12 +47,13 @@ export class Setup {
       }
     }
     const version = String(this.context.extension.packageJSON.version ?? '');
+    const offerKey = updateOfferKey(version, RECORDER_REVISION);
     const status = this.current.status;
     if (status === 'needs-consent' && !this.context.globalState.get<boolean>(REVEALED_KEY)) {
       void this.context.globalState.update(REVEALED_KEY, true);
       reveal();
-    } else if (status === 'outdated' && this.context.globalState.get<string>(UPDATE_OFFERED_KEY) !== version) {
-      void this.context.globalState.update(UPDATE_OFFERED_KEY, version);
+    } else if (status === 'outdated' && this.context.globalState.get<string>(UPDATE_OFFERED_KEY) !== offerKey) {
+      void this.context.globalState.update(UPDATE_OFFERED_KEY, offerKey);
       reveal();
     }
   }
