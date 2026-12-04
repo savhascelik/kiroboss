@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { arcGeometry } from '../geometry/hero.js';
 import { softDotTexture } from '../textures.js';
+import { MAX_FLASHES } from './feel.js';
 
 const ARC_FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
@@ -160,10 +161,31 @@ export class StrikeFx {
     }) as THREE.Sprite;
     sprite.material.color.set(color).multiplyScalar(0.9);
     sprite.position.set(x, y, z);
+    this.capFlashes();
     this.start(sprite, dur, this.pools.flash, (p) => {
       sprite.scale.setScalar(size * (0.6 + 0.8 * p));
       sprite.material.opacity = 1 - p;
     });
+  }
+
+  /** Keeps room for one more flash: drops the oldest while MAX_FLASHES are alive. */
+  private capFlashes(): void {
+    let alive = 0;
+    for (const fx of this.live) if (fx.pool === this.pools.flash) alive += 1;
+    for (let i = 0; i < this.live.length && alive >= MAX_FLASHES; ) {
+      if (this.live[i]!.pool === this.pools.flash) {
+        this.finish(i);
+        alive -= 1;
+      } else i += 1;
+    }
+  }
+
+  private finish(index: number): void {
+    const fx = this.live[index]!;
+    fx.obj.visible = false;
+    fx.obj.removeFromParent();
+    fx.pool.push(fx.obj);
+    this.live.splice(index, 1);
   }
 
   update(dt: number): void {
@@ -172,12 +194,7 @@ export class StrikeFx {
       fx.t += dt;
       const p = Math.min(1, fx.t / fx.dur);
       fx.tick(p);
-      if (p >= 1) {
-        fx.obj.visible = false;
-        fx.obj.removeFromParent();
-        fx.pool.push(fx.obj);
-        this.live.splice(i, 1);
-      }
+      if (p >= 1) this.finish(i);
     }
   }
 }

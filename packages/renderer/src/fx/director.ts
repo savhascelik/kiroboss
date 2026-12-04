@@ -1,6 +1,7 @@
 import { BOSS_SLAM_RADIUS, NOVA_RADIUS, type FxEvent, type World } from '@kiro-boss/game-engine';
 import { PALETTE } from '../palette.js';
 import type { RendererListener } from '../types.js';
+import { glowCount } from './feel.js';
 import type { ParticleSystem } from './particles.js';
 import { jitter, rand } from './random.js';
 import type { StrikeFx } from './strikes.js';
@@ -15,6 +16,8 @@ export interface DirectorTargets {
   shake(amount: number): void;
   heroColor(heroId: number): { blade: number; rim: number } | null;
   flashHero(heroId: number, amount: number): void;
+  /** Knocks a foe view back along a strike: strength 1, more for heavy hits. */
+  joltFoe(foeId: number, facing: number, strength: number): void;
   listener: RendererListener;
   /** Sees every effect first: the camera director and the word layers listen here. */
   notice(world: World, fx: FxEvent): void;
@@ -41,7 +44,8 @@ export class FxDirector {
 
   private readonly burstFn: Burst = (sys, x, y, z, n, speed, color, opts) => this.burst(sys, x, y, z, n, speed, color, opts);
   private burst(sys: ParticleSystem, x: number, y: number, z: number, n: number, speed: number, color: number, opts: { up?: number; gravity?: number; size?: number; life?: number } = {}): void {
-    for (let i = 0; i < n; i++) {
+    const count = sys === this.t.glow ? glowCount(n) : n;
+    for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2;
       const v = speed * (0.4 + rand() * 0.8);
       sys.emit({
@@ -108,7 +112,7 @@ export class FxDirector {
         strikes.ring(fx.x, fx.z, PALETTE.frost, NOVA_RADIUS, 0.8);
         strikes.ring(fx.x, fx.z, PALETTE.frostDeep, NOVA_RADIUS * 0.6, 0.6, 0.4);
         strikes.flash(fx.x, 1, fx.z, PALETTE.frost, 6, 0.4);
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0, n = glowCount(90); i < n; i++) {
           const a = rand() * Math.PI * 2;
           const r = rand() * NOVA_RADIUS;
           glow.emit({ x: fx.x + Math.sin(a) * r, y: 0.1, z: fx.z + Math.cos(a) * r, vy: 2 + rand() * 4, life: 0.9, size: 0.12, grow: 0.2, color: i % 3 ? PALETTE.frost : 0xffffff, drag: 1.5 });
@@ -125,8 +129,8 @@ export class FxDirector {
         const hero = world.heroes.find((h) => h.id === fx.heroId);
         this.t.flashHero(fx.heroId, 1.2);
         if (hero) {
-          for (let i = 0; i < 40; i++) {
-            const a = (i / 40) * Math.PI * 6;
+          for (let i = 0, n = glowCount(40); i < n; i++) {
+            const a = (i / n) * Math.PI * 6;
             glow.emit({ x: hero.pos.x + Math.sin(a) * 0.8, y: 0.1 + i * 0.04, z: hero.pos.z + Math.cos(a) * 0.8, vy: 1.6, vx: jitter(0.4), life: 0.9, size: 0.14, color: PALETTE.frost, drag: 1 });
           }
         }
@@ -138,7 +142,7 @@ export class FxDirector {
         const hero = world.heroes.find((h) => h.id === fx.heroId);
         const color = this.t.heroColor(fx.heroId)?.rim ?? PALETTE.code;
         if (hero) {
-          for (let i = 0; i < 36; i++) {
+          for (let i = 0, n = glowCount(36); i < n; i++) {
             glow.emit({ x: hero.pos.x + jitter(0.9), y: rand() * 0.4, z: hero.pos.z + jitter(0.9), vy: 1.5 + rand() * 2.5, life: 1.1, size: 0.13, color, drag: 0.6 });
           }
         }

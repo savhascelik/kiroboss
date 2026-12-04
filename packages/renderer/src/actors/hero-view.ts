@@ -5,12 +5,16 @@ import * as THREE from 'three';
 import type { Trail } from '../fx/trail.js';
 import { heroLook, type HeroLook } from '../palette.js';
 import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
+import { bodyMotion } from './body-motion.js';
 import { heroMaterial, type HeroMaterial } from './hero-material.js';
 import { HeroLabel } from './label.js';
+import { SpiritArms } from './spirit-arms.js';
 import { weaponPose } from './weapon-pose.js';
 import { WeaponView } from './weapon-view.js';
 import { jitter, rand } from '../fx/random.js';
 const AFTERIMAGES = 5;
+/** Share of a strike pose's yaw the weapon keeps; the twisting body carries the rest. */
+const POSE_YAW = 0.75;
 /** What the hero is swinging at, derived from the snapshot (the target foe's tool category). */
 export interface StrikeCue {
   technique: Technique;
@@ -24,6 +28,10 @@ export class HeroView {
   readonly look: HeroLook;
   private readonly inner = new THREE.Group();
   private readonly weapon: WeaponView;
+  private readonly arms: SpiritArms;
+  private readonly grips = [new THREE.Vector3(), new THREE.Vector3()];
+  private armBlend = 0;
+  private lean = 0;
   private readonly eyes: THREE.Mesh[] = [];
   private readonly glow: THREE.Sprite;
   private readonly shadow: THREE.Mesh;
@@ -52,7 +60,8 @@ export class HeroView {
       this.eyes.push(eye);
       this.inner.add(eye);
     }
-    this.weapon = new WeaponView(ctx, this.inner, weaponForStyle(hero.style), this.look.blade, this.look.trail);
+    this.weapon = new WeaponView(ctx, this.inner, weaponForStyle(hero.style), this.look);
+    this.arms = new SpiritArms(this.inner, this.mat.material);
     this.glow = glowSprite(assets, this.look.rim, 0.2);
     this.glow.position.set(0, 0.6, -0.05);
     this.glow.scale.setScalar(2.2);
@@ -104,46 +113,58 @@ export class HeroView {
     this.height = damp(this.height, resting ? 0.12 : 0.3, 3, dt);
     this.inner.position.y = this.height + bob;
     this.stretch = damp(this.stretch, dashing ? 1 : 0, dashing ? 40 : 10, dt);
-    const lean = Math.min(0.42, speed * 0.03) + this.stretch * 0.25;
-    this.inner.rotation.x = damp(this.inner.rotation.x, lean, 10, dt);
+    const family = weaponForStyle(hero.style);
+    const striking = hero.action === 'strike';
+    const p = striking ? Math.min(1, hero.actionT / STYLES[hero.style].swing) : -1;
+    // The body drives the strike: wind-up twist, swing through, follow-through settle.
+    const motion = bodyMotion(family, p, STYLES[hero.style].hitAt);
+    this.lean = damp(this.lean, Math.min(0.42, speed * 0.03) + this.stretch * 0.25, 10, dt);
+    this.inner.rotation.x = this.lean + motion.lean;
+    this.inner.rotation.y = motion.twist;
     const wobble = hero.action === 'stagger' ? Math.sin(now * 30) * 0.2 * (1 - hero.actionT / 0.55) : 0;
     this.inner.rotation.z = wobble;
     const presence = easeOutBack(hero.presence) * this.look.scale;
     const s = this.stretch;
-    this.inner.scale.set(presence * (1 - 0.16 * s), presence * (1 - 0.1 * s), presence * (1 + 0.5 * s));
+    this.inner.scale.set(presence * (1 - 0.16 * s), presence * (1 - 0.1 * s) * (1 - motion.squash), presence * (1 + 0.5 * s));
     const blink = (now + hero.id * 1.7) % 4.2 < 0.12 ? 0.15 : 1;
     const eyeOpen = resting ? 0.22 : blink;
     for (const eye of this.eyes) eye.scale.y = damp(eye.scale.y, eyeOpen, 18, dt);
-    const family = weaponForStyle(hero.style);
-    const striking = hero.action === 'strike';
-    const p = striking ? Math.min(1, hero.actionT / STYLES[hero.style].swing) : -1;
     this.pulse = Math.max(0, this.pulse - dt * 2.5);
     const empowered = hero.empowered > 0 ? 1 : 0;
+    const rim = (resting ? 0.6 : 1) + empowered * 0.9 + this.pulse;
+    const pose = weaponPose(family, cue.technique, cue.combo, p, hero.strikes, now, resting);
+    if (striking) pose.yaw *= POSE_YAW;
     this.weapon.update({
       weapon: family,
-      pose: weaponPose(family, cue.technique, cue.combo, p, hero.strikes, now, resting),
+      pose,
       striking,
       progress: Math.max(0, p),
       technique: cue.technique,
       targetDistance: cue.targetDistance,
       peak: empowered > 0,
       pulse: this.pulse,
+      rim,
       dt,
       now,
       camera,
       presence: hero.presence,
     });
+    // Arms grow out to hold the weapon through the strike, then melt back into the body.
+    this.armBlend = striking && this.weapon.held ? motion.arms : damp(this.armBlend, 0, 8, dt);
+    if (this.armBlend >= 0.02) this.weapon.gripPoints(this.grips, this.inner);
+    this.arms.update(this.grips, this.armBlend * Math.min(1, hero.presence));
     this.mat.uniforms.uTime.value = now;
-    this.mat.uniforms.uRimStrength.value = (resting ? 0.6 : 1) + empowered * 0.9 + this.pulse;
+    this.mat.uniforms.uRimStrength.value = rim;
     this.mat.uniforms.uFlash.value = this.pulse * 0.25;
     this.mat.uniforms.uWave.value = resting ? 0.4 : 1 + s;
-    const glowOpacity = (resting ? 0.1 : 0.16) + empowered * 0.18 + this.pulse * 0.3;
+    const glowOpacity = (resting ? 0.1 : 0.12) + empowered * 0.18 + this.pulse * 0.3;
     this.glow.material.opacity = glowOpacity * hero.presence;
     this.shadow.position.set(hero.pos.x, 0.02, hero.pos.z);
     this.shadow.scale.setScalar(1.3 * presence * (1 - this.height * 0.6));
     this.inner.getWorldPosition(this.center);
     this.center.y += 0.5 * presence;
-    const width = dashing ? 0.34 : Math.min(0.16, speed * 0.025);
+    // While striking only the blade tip leaves a trail.
+    const width = striking ? 0 : dashing ? 0.34 : Math.min(0.16, speed * 0.025);
     this.trail.push(this.center, now, width * presence);
     this.trail.update(camera, now);
     this.label?.update(hero.pos.x, this.inner.position.y + 1.45 * presence, hero.pos.z, camera, hero.presence);
@@ -180,6 +201,7 @@ export class HeroView {
     this.label?.dispose();
     this.folder?.dispose();
     this.weapon.dispose();
+    this.arms.dispose();
     for (const ghost of this.ghosts) ghost.mesh.removeFromParent();
     this.mat.material.dispose();
   }

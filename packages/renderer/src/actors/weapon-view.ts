@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { WEAPON_LENGTH } from '../geometry/weapons.js';
 import { jitter, rand } from '../fx/random.js';
 import type { Trail } from '../fx/trail.js';
+import type { HeroLook } from '../palette.js';
 import { damp, easeOutBack, type ActorContext } from './assets.js';
+import { weaponMaterial, type WeaponMaterial } from './weapon-material.js';
 import type { WeaponPose } from './weapon-pose.js';
+import { flyWeapon, ghostWeapon, THROW_SECONDS, type Hand, type WeaponTricks } from './weapon-tricks.js';
 /** Length of the frost-shard morph into a new weapon (a model change). */
 export const SHIFT_SECONDS = 0.6;
 const SHIFT_SWAP = 0.25;
-/** A thrown weapon flies out to the target and back in this time. */
-export const THROW_SECONDS = 0.5;
-interface Hand {
-  pivot: THREE.Group;
-  grip: THREE.Group;
-  mesh: THREE.Mesh;
-}
+/** Second hand on a single weapon: this far up the handle from the first. */
+const SECOND_GRIP = 0.18;
+/** Swing progress during which the blade tip leaves a trail. */
+const TRAIL_FROM = 0.12;
+const TRAIL_TO = 0.9;
 export interface WeaponFrame {
   weapon: WeaponFamily;
   pose: WeaponPose;
@@ -27,44 +28,45 @@ export interface WeaponFrame {
   peak: boolean;
   /** Extra brightness from hits and pulses. */
   pulse: number;
+  /** The hero's own rim strength, so the weapon's rim breathes with the body. */
+  rim: number;
   dt: number;
   now: number;
   camera: THREE.Camera;
   presence: number;
 }
 /**
- * The hero's floating weapon: one mesh per family (two for the daggers), a translucent
+ * The hero's weapon in its own pearl: one mesh per family (two for the daggers), a translucent
  * spectral twin, a thrown flight, the peak state of a passing test and the morph on a model change.
  */
 export class WeaponView {
   private readonly hands: Hand[] = [];
   private readonly spectral: Hand;
-  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly mat: WeaponMaterial;
   private readonly ghostMat: THREE.MeshBasicMaterial;
   private readonly trail: Trail;
+  private readonly color: number;
   private current: WeaponFamily;
   private next: WeaponFamily | null = null;
   private shiftT = SHIFT_SECONDS;
   private peakScale = 1;
-  private spectralAlpha = 0;
-  private flightT = THROW_SECONDS;
-  private flightDist = 0;
-  private flightArmed = true;
+  private readonly tricks: WeaponTricks = { spectralAlpha: 0, flightT: THROW_SECONDS, flightDist: 0, flightArmed: true };
   private readonly tip = new THREE.Vector3();
-  constructor(private readonly ctx: ActorContext, parent: THREE.Object3D, weapon: WeaponFamily, private readonly color: number, trail: number) {
+  constructor(private readonly ctx: ActorContext, parent: THREE.Object3D, weapon: WeaponFamily, look: HeroLook) {
     this.current = weapon;
-    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), toneMapped: false });
+    this.color = look.blade;
+    this.mat = weaponMaterial(look.body, look.rim, look.blade);
     this.ghostMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color).multiplyScalar(1.2),
+      color: new THREE.Color(look.blade).multiplyScalar(1.2),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
-    for (const side of [1, -1]) this.hands.push(this.makeHand(parent, this.mat, side));
+    for (const side of [1, -1]) this.hands.push(this.makeHand(parent, this.mat.material, side));
     this.spectral = this.makeHand(parent, this.ghostMat, -1);
-    this.trail = ctx.makeTrail(trail);
+    this.trail = ctx.makeTrail(look.trail);
     this.dress(weapon);
   }
   private makeHand(parent: THREE.Object3D, material: THREE.Material, side: number): Hand {
@@ -92,6 +94,25 @@ export class WeaponView {
   }
   get weapon(): WeaponFamily {
     return this.next ?? this.current;
+  }
+  /** False while the weapon is out of the hands in a thrown flight. */
+  get held(): boolean {
+    return this.tricks.flightT >= THROW_SECONDS;
+  }
+  /**
+   * Where the hands hold the weapon, in `space`. The daggers give one grip per blade; the
+   * other weapons give the handle and a point further up it, so both hands share the haft.
+   */
+  gripPoints(out: readonly THREE.Vector3[], space: THREE.Object3D): void {
+    const twin = this.current === 'daggers';
+    const first = this.hands[0]!;
+    const second = twin ? this.hands[1]! : first;
+    first.mesh.updateWorldMatrix(true, false);
+    second.mesh.updateWorldMatrix(true, false);
+    space.updateWorldMatrix(true, false);
+    out[0]?.set(0, 0, 0).applyMatrix4(first.mesh.matrixWorld);
+    out[1]?.set(0, twin ? 0 : SECOND_GRIP, 0).applyMatrix4(second.mesh.matrixWorld);
+    for (const p of out) space.worldToLocal(p);
   }
   private burst(n: number): void {
     const hand = this.hands[0]!;
@@ -139,52 +160,25 @@ export class WeaponView {
       hand.grip.rotation.z = damp(hand.grip.rotation.z, f.pose.roll * mirror, rate, f.dt);
       hand.mesh.scale.setScalar(Math.max(0.001, morph * this.peakScale));
     }
-    this.fly(f);
-    this.ghost(f, morph);
+    flyWeapon(this.tricks, this.hands[0]!, f);
+    ghostWeapon(this.tricks, this.spectral, this.ghostMat, f, morph * this.peakScale);
     const peakAmount = (this.peakScale - 1) / (PEAK_STATE.scale - 1);
-    this.mat.color.set(this.color).multiplyScalar(1.4 * (1 + (PEAK_STATE.glow - 1) * peakAmount) + f.pulse);
+    const u = this.mat.uniforms;
+    u.uTime.value = f.now;
+    u.uGlow.value = 1 + (PEAK_STATE.glow - 1) * peakAmount + f.pulse;
+    u.uRimStrength.value = f.rim;
     const lead = this.hands[0]!;
     this.tip.set(0, WEAPON_LENGTH[this.current], 0);
     lead.mesh.localToWorld(this.tip);
-    const width = f.peak ? 0.09 * f.presence : this.flightT < THROW_SECONDS ? 0.05 : 0;
+    const swinging = f.striking && f.progress >= TRAIL_FROM && f.progress <= TRAIL_TO;
+    const width = f.peak ? 0.09 * f.presence : !this.held ? 0.05 : swinging ? 0.06 * f.presence : 0;
     this.trail.push(this.tip, f.now, width);
     this.trail.update(f.camera, f.now);
-  }
-  /** Throw: once the wind-up ends the weapon flies out to the target and spins back. */
-  private fly(f: WeaponFrame): void {
-    const throwing = f.striking && f.technique === 'throw';
-    if (!throwing) this.flightArmed = true;
-    if (throwing && this.flightArmed && f.progress >= 0.4) {
-      this.flightArmed = false;
-      this.flightT = 0;
-      this.flightDist = Math.max(0.5, Math.min(6, f.targetDistance));
-    }
-    if (this.flightT >= THROW_SECONDS) return;
-    this.flightT = Math.min(THROW_SECONDS, this.flightT + f.dt);
-    const hand = this.hands[0]!;
-    hand.pivot.rotation.y = 0;
-    hand.pivot.rotation.x = 0;
-    hand.grip.position.z = f.pose.reach + Math.sin((this.flightT / THROW_SECONDS) * Math.PI) * this.flightDist;
-    hand.grip.rotation.z = this.flightT * 30;
-  }
-  /** Spectral: a translucent second weapon mirrors the swing on the other side. */
-  private ghost(f: WeaponFrame, morph: number): void {
-    const on = f.striking && f.technique === 'spectral';
-    this.spectralAlpha = on ? Math.min(1, this.spectralAlpha + f.dt * 8) : Math.max(0, this.spectralAlpha - f.dt * 2.5);
-    const hand = this.spectral;
-    hand.pivot.visible = this.spectralAlpha > 0.01;
-    if (!hand.pivot.visible) return;
-    hand.pivot.rotation.y = -f.pose.yaw;
-    hand.pivot.rotation.x = f.pose.pitch;
-    hand.grip.position.z = f.pose.reach + 0.1;
-    hand.grip.rotation.z = -f.pose.roll;
-    hand.mesh.scale.setScalar(Math.max(0.001, morph * this.peakScale * 1.08));
-    this.ghostMat.opacity = 0.45 * this.spectralAlpha * f.presence;
   }
   dispose(): void {
     for (const hand of [...this.hands, this.spectral]) hand.pivot.removeFromParent();
     this.trail.dispose();
-    this.mat.dispose();
+    this.mat.material.dispose();
     this.ghostMat.dispose();
   }
 }

@@ -35,12 +35,13 @@ const FRAGMENT = /* glsl */ `
 varying float vAlpha;
 varying vec3 vColor;
 uniform float uHard;
+uniform float uIntensity;
 void main() {
   vec2 p = gl_PointCoord - 0.5;
   float d = length(p) * 2.0;
   float soft = pow(max(0.0, 1.0 - d), 1.6);
   float hard = 1.0 - smoothstep(0.75, 1.0, d);
-  float a = mix(soft, hard, uHard) * vAlpha;
+  float a = mix(soft, hard, uHard) * vAlpha * uIntensity;
   if (a < 0.003) discard;
   gl_FragColor = vec4(vColor, a);
 }`;
@@ -85,7 +86,7 @@ export class ParticleSystem {
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uScale: { value: 300 }, uHard: { value: additive ? 0 : 0.85 } },
+      uniforms: { uScale: { value: 300 }, uHard: { value: additive ? 0 : 0.85 }, uIntensity: { value: 1 } },
       transparent: true,
       depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -99,6 +100,14 @@ export class ParticleSystem {
   /** Makes `size` a world-space diameter for the given drawing-buffer height and vertical fov. */
   setViewport(heightPx: number, fovDeg: number): void {
     this.material.uniforms.uScale!.value = (heightPx * 0.5) / Math.tan((fovDeg * Math.PI) / 360);
+  }
+
+  /** Multiplier on every particle's opacity. */
+  get intensity(): number {
+    return this.material.uniforms.uIntensity!.value as number;
+  }
+  set intensity(value: number) {
+    this.material.uniforms.uIntensity!.value = value;
   }
 
   emit(e: Emit): void {

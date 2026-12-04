@@ -18,6 +18,8 @@ export function playStrike(t: DirectorTargets, burst: Burst, world: World, fx: O
   const dx = Math.sin(fx.facing);
   const dz = Math.cos(fx.facing);
   weaponSwing(t, burst, fx, hx, hz, color);
+  // The struck pumpkin is knocked back along the swing; heavy hits push harder.
+  t.joltFoe(fx.foeId, fx.facing, fx.crit || fx.combo === 2 ? 1.6 : 1);
   switch (fx.technique) {
     case 'combo':
       if (fx.combo >= 2) {
@@ -77,7 +79,7 @@ export function playStrike(t: DirectorTargets, burst: Burst, world: World, fx: O
   burst(glow, fx.x, 0.9, fx.z, fx.crit ? 30 : 12, fx.crit ? 6 : 4, PALETTE.frost, { size: 0.09 });
   if (fx.crit) {
     strikes.ring(fx.x, fx.z, 0xffffff, 1.6, 0.25, 0.9, 0.35);
-    t.shake(0.18);
+    t.shake(0.3);
   }
   t.listener.onFx?.('strike', { style: fx.style, crit: fx.crit, weapon: fx.weapon, technique: fx.technique });
 }

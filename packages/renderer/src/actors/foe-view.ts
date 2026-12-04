@@ -4,6 +4,7 @@ import { jitter, rand } from '../fx/random.js';
 import { PALETTE } from '../palette.js';
 import { idHash } from '../world/hash.js';
 import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
+import { FoeJolt } from './foe-motion.js';
 import { bossCrown, markRing } from './foe-parts.js';
 
 const FROST = new THREE.Color(PALETTE.frost);
@@ -28,6 +29,7 @@ export class FoeView {
   private readonly scale: number;
   private readonly light: THREE.PointLight | null = null;
   private turn: number;
+  private readonly jolt = new FoeJolt();
 
   constructor(private readonly ctx: ActorContext, foe: Foe) {
     const { assets, scene } = ctx;
@@ -126,8 +128,13 @@ export class FoeView {
       y = rest * sy;
     }
     const pop = 1 + foe.hitFlash * 0.12;
-    this.inner.position.y = y;
-    this.inner.scale.set(k * sx * pop, k * sy * pop, k * sx * pop);
+    // Knockback is a world direction; turn it into the rotated group's own space.
+    const jolt = this.jolt.update(dt);
+    const cos = Math.cos(this.turn);
+    const sin = Math.sin(this.turn);
+    this.inner.position.set(jolt.dx * cos - jolt.dz * sin, y, jolt.dx * sin + jolt.dz * cos);
+    const jx = jolt.squashXZ;
+    this.inner.scale.set(k * sx * pop * jx, k * sy * pop * jolt.squashY, k * sx * pop * jx);
 
     const frost = foe.frozen > 0 ? Math.min(1, foe.frozen * 2) : 0;
     this.bodyMat.color.copy(this.skin).lerp(FROST, frost * 0.55);
@@ -151,6 +158,11 @@ export class FoeView {
       this.mark.rotation.y = now * 0.8;
       this.mark.scale.setScalar(k * 1.6 * (1 + Math.sin(now * 4) * 0.04));
     }
+  }
+
+  /** A landed strike pushes the pumpkin back along (dirX, dirZ) and squashes it. */
+  hit(dirX: number, dirZ: number, strength: number): void {
+    this.jolt.hit(dirX, dirZ, strength);
   }
 
   private dirt(foe: Foe, k: number): void {

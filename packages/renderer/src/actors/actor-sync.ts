@@ -29,6 +29,10 @@ export class ActorSync {
   flashHero(id: number, amount: number): void {
     this.heroes.get(id)?.flash(amount);
   }
+  /** Knocks a foe's view back along the strike's facing. */
+  joltFoe(id: number, facing: number, strength: number): void {
+    this.foes.get(id)?.hit(Math.sin(facing), Math.cos(facing), strength);
+  }
   /** Drops every view (a different World is about to be drawn). */
   reset(): void {
     for (const view of this.heroes.values()) view.dispose();

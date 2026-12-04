@@ -1,4 +1,5 @@
 import type { Foe, FxEvent, World } from '@kiro-boss/game-engine';
+import { HitStop, hitStopFrames } from './hit-stop.js';
 import { SHOT_GAP_SECONDS } from './shots.js';
 /** The shots the camera director cuts between. */
 export type ShotKind = 'follow' | 'bossRise' | 'duel' | 'knockout' | 'roundReplay';
@@ -21,6 +22,7 @@ export class CameraDirector {
   private slowUntil = -Infinity;
   private readonly lastSlow: Record<SlowKind, number> = { critical: -Infinity, clash: -Infinity };
   private bossId: number | null = null;
+  private readonly hitStop = new HitStop();
   /** Spirit that lost the last knockout; the knockout replay orbits it. */
   loserId: number | null = null;
   /** Slow-motion moments started so far. */
@@ -39,7 +41,9 @@ export class CameraDirector {
         return;
       case 'strike': {
         const hero = world.heroes.find((h) => h.id === fx.heroId);
-        if (fx.crit && hero && hero.peerId === null) this.slow('critical', now);
+        const local = hero !== undefined && hero.peerId === null;
+        this.hitStop.trigger(hitStopFrames(fx, !local), now);
+        if (fx.crit && local) this.slow('critical', now);
         return;
       }
       case 'weaponClash':
@@ -62,9 +66,9 @@ export class CameraDirector {
     this.slowMotions += 1;
     return true;
   }
-  /** Slow-motion factor at real time `now`; 1 outside a slow moment. */
+  /** Scene time factor at real time `now`: the slower of slow motion and a hit-stop; 1 otherwise. */
   timeScale(now: number): number {
-    return now < this.slowUntil ? this.slowFactor : 1;
+    return Math.min(now < this.slowUntil ? this.slowFactor : 1, this.hitStop.scale(now));
   }
   /** The boss being framed: the one whose rise was seen, else any living boss. */
   livingBoss(world: World): Foe | null {
@@ -97,5 +101,6 @@ export class CameraDirector {
     this.changedAt = now;
     this.slowUntil = -Infinity;
     this.slowFactor = 1;
+    this.hitStop.reset();
   }
 }

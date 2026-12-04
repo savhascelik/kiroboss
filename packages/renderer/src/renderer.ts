@@ -4,6 +4,7 @@ import { createAssets, type ActorContext } from './actors/assets.js';
 import { ActorSync } from './actors/actor-sync.js';
 import { CameraRig, FOV } from './camera-rig.js';
 import { FxDirector } from './fx/director.js';
+import { GLOW_ALPHA, STRONG_SHAKE } from './fx/feel.js';
 import { OrbView } from './fx/orbs.js';
 import { ParticleSystem } from './fx/particles.js';
 import { StrikeFx } from './fx/strikes.js';
@@ -62,10 +63,11 @@ export class BossRenderer {
     this.litter = new FieldLitter(this.scene);
     this.atmosphere = new Atmosphere(this.scene);
     this.glow = new ParticleSystem(this.scene, 2400, true);
+    this.glow.intensity = GLOW_ALPHA;
     this.dust = new ParticleSystem(this.scene, 1600, false);
     this.strikes = new StrikeFx(this.scene);
     this.orbs = new OrbView(this.scene, this.glow);
-    this.words = new SceneWords(this.scene);
+    this.words = new SceneWords(this.scene, this.glow, this.dust);
     const ctx: ActorContext = {
       scene: this.scene,
       assets: createAssets(),
@@ -78,13 +80,17 @@ export class BossRenderer {
       glow: this.glow,
       dust: this.dust,
       strikes: this.strikes,
-      shake: (amount) => this.rig.shake(amount),
+      // Only strong hits move the camera; everyday strikes stay steady.
+      shake: (amount) => {
+        if (amount >= STRONG_SHAKE) this.rig.shake(amount);
+      },
       heroColor: (id) => this.actors.heroLook(id),
       flashHero: (id, amount) => this.actors.flashHero(id, amount),
+      joltFoe: (id, facing, strength) => this.actors.joltFoe(id, facing, strength),
       listener,
       notice: (world, fx) => {
         this.rig.notice(world, fx, this.clock);
-        this.words.notice(fx, this.rig.camera);
+        this.words.notice(fx);
       },
     });
     if (options.quality !== 'low') this.post = createPost(this.gl, this.scene, this.rig.camera, options.bloom ?? true);
@@ -98,7 +104,6 @@ export class BossRenderer {
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio));
     this.gl.setSize(width, height, false);
     this.rig.setAspect(width / height);
-    this.words.setAspect(width / height);
     this.post?.setSize(width, height);
     const px = height * this.gl.getPixelRatio();
     this.glow.setViewport(px, FOV);
@@ -143,10 +148,9 @@ export class BossRenderer {
     this.glow.update(slow);
     this.dust.update(slow);
     this.strikes.update(slow);
-    this.words.update(step);
+    this.words.update(step, this.rig.camera);
     if (this.post) this.post.render(now);
     else this.gl.render(this.scene, this.rig.camera);
-    this.words.render(this.gl);
   }
 
   /** Ground point under a client-space pointer position, for player commands. */
