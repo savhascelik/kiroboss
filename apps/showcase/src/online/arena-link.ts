@@ -1,5 +1,4 @@
 import {
-  authPayload,
   isClientMessage,
   isServerMessage,
   type ArenaErrorReason,
@@ -8,17 +7,19 @@ import {
   type ServerMessage,
 } from '@kiro-boss/protocol';
 import { loadIdentity } from './identity.js';
+import { authV2, pairClaim } from './signed.js';
 export type LinkStatus =
   | { status: 'off' }
   | { status: 'connecting'; handle: string }
+  | { status: 'pairing' }
   | { status: 'online'; handle: string; peerId: string; color: OnlineColor }
   | { status: 'error'; reason: ArenaErrorReason | 'network' | 'no-ed25519' };
 export interface LinkHandlers {
   onMessage(message: ServerMessage): void;
   onStatus(status: LinkStatus): void;
 }
-/** Errors that retrying cannot fix: stop and let the player change the handle. */
-const FATAL: ReadonlySet<string> = new Set(['auth-failed', 'handle-taken']);
+/** Errors that retrying cannot fix: stop and let the player act. */
+const FATAL: ReadonlySet<string> = new Set(['auth-failed', 'handle-taken', 'handle-rejected', 'handle-cooldown', 'banned', 'revoked']);
 const PING_MS = 25_000;
 /** The arena address: `?arena=<url>`, else `/ws` on the host that served this page. */
 export function arenaUrl(params: URLSearchParams): string {
@@ -27,16 +28,20 @@ export function arenaUrl(params: URLSearchParams): string {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 /**
- * WebSocket link to the arena. The network stays off until Sign In. Every frame
- * in is checked with `isServerMessage`, every frame out with `isClientMessage`.
+ * WebSocket link to the arena. The network stays off until Sign In or Pair.
+ * Every frame in is checked with `isServerMessage`, every frame out with
+ * `isClientMessage`. Signed messages carry a fresh nonce and the server's time.
  */
 export class ArenaLink {
   private socket: WebSocket | null = null;
   private creds: { handle: string; color: OnlineColor } | null = null;
+  private claim: { pairCode: string; color: OnlineColor } | null = null;
   private backoff = 2000;
   private retry: number | null = null;
   private ping: number | null = null;
   private welcomed = false;
+  /** Server clock minus ours, from `hello`, so signed timestamps are never stale. */
+  private skew = 0;
   constructor(private readonly url: string, private readonly handlers: LinkHandlers) {}
   get online(): boolean {
     return this.welcomed && this.socket?.readyState === WebSocket.OPEN;
@@ -45,12 +50,20 @@ export class ArenaLink {
     return this.creds !== null;
   }
   signIn(handle: string, color: OnlineColor): void {
+    this.claim = null;
     this.creds = { handle, color };
     this.backoff = 2000;
     this.connect();
   }
+  /** Claims a code the extension shows; on `pair.ok` this browser signs in as that handle with its own key. */
+  pair(pairCode: string, color: OnlineColor): void {
+    this.creds = null;
+    this.claim = { pairCode, color };
+    this.connect();
+  }
   signOut(): void {
     this.creds = null;
+    this.claim = null;
     this.stop();
     this.handlers.onStatus({ status: 'off' });
   }
@@ -70,9 +83,8 @@ export class ArenaLink {
   }
   private connect(): void {
     this.stop();
-    const creds = this.creds;
-    if (!creds) return;
-    this.handlers.onStatus({ status: 'connecting', handle: creds.handle });
+    if (!this.creds && !this.claim) return;
+    this.handlers.onStatus(this.creds ? { status: 'connecting', handle: this.creds.handle } : { status: 'pairing' });
     let socket: WebSocket;
     try {
       socket = new WebSocket(this.url);
@@ -95,22 +107,29 @@ export class ArenaLink {
       this.socket = null;
       this.welcomed = false;
       if (this.creds) this.scheduleRetry();
+      else if (this.claim) this.giveUp('network');
     };
   }
+  private write(socket: WebSocket, message: ClientMessage): void {
+    if (this.socket === socket && isClientMessage(message)) socket.send(JSON.stringify(message));
+  }
   private async receive(socket: WebSocket, message: ServerMessage): Promise<void> {
-    const creds = this.creds;
-    if (message.t === 'hello' && creds) {
+    if (message.t === 'hello') {
+      this.skew = message.serverTime - Date.now();
       try {
         const identity = await loadIdentity();
-        const signature = await identity.sign(authPayload(message.nonce, creds.handle));
-        const auth: ClientMessage = { t: 'auth', v: 1, handle: creds.handle, publicKey: identity.publicKey, signature, color: creds.color };
-        if (this.socket === socket && isClientMessage(auth)) socket.send(JSON.stringify(auth));
+        const ts = Date.now() + this.skew;
+        if (this.creds) this.write(socket, await authV2(identity, message.nonce, this.creds.handle, this.creds.color, ts));
+        else if (this.claim) this.write(socket, await pairClaim(identity, this.claim.pairCode, ts));
       } catch {
-        this.creds = null;
-        this.stop();
-        this.handlers.onStatus({ status: 'error', reason: 'no-ed25519' });
+        this.giveUp('no-ed25519');
       }
       return;
+    }
+    if (message.t === 'pair.ok' && this.claim) {
+      const color = this.claim.color;
+      this.handlers.onMessage(message);
+      return this.signIn(message.handle, color);
     }
     if (message.t === 'welcome') {
       this.welcomed = true;
@@ -119,14 +138,20 @@ export class ArenaLink {
       this.ping = window.setInterval(() => this.send({ t: 'ping' }), PING_MS);
       this.handlers.onStatus({ status: 'online', handle: message.handle, peerId: message.peerId, color: message.color });
     }
-    if (message.t === 'error' && FATAL.has(message.reason)) {
-      this.creds = null;
-      this.stop();
-      this.handlers.onStatus({ status: 'error', reason: message.reason });
+    if (message.t === 'error' && (FATAL.has(message.reason) || (this.claim && !this.creds))) {
+      this.handlers.onMessage(message);
+      return this.giveUp(message.reason);
     }
     this.handlers.onMessage(message);
   }
+  private giveUp(reason: ArenaErrorReason | 'network' | 'no-ed25519'): void {
+    this.creds = null;
+    this.claim = null;
+    this.stop();
+    this.handlers.onStatus({ status: 'error', reason });
+  }
   private fail(reason: 'network'): void {
+    if (!this.creds) return this.giveUp(reason);
     this.handlers.onStatus({ status: 'error', reason });
     this.scheduleRetry();
   }

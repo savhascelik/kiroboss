@@ -3,20 +3,11 @@
  * WebCrypto private key stored in IndexedDB. The server binds a handle to the
  * public key on first claim, so the same browser keeps its handle.
  */
+import { identityFromPair, type Identity } from './key-pair.js';
+export type { Identity } from './key-pair.js';
 const DB = 'kiro-boss';
 const STORE = 'identity';
 const KEY = 'ed25519';
-export interface Identity {
-  /** Raw 32-byte public key, base64. */
-  publicKey: string;
-  /** Signs a UTF-8 payload; returns the 64-byte signature, base64. */
-  sign(payload: string): Promise<string>;
-}
-function base64(bytes: ArrayBuffer): string {
-  let text = '';
-  for (const b of new Uint8Array(bytes)) text += String.fromCharCode(b);
-  return btoa(text);
-}
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -45,15 +36,7 @@ export function loadIdentity(): Promise<Identity> {
       await save(db, pair);
     }
     db.close();
-    const publicKey = base64(await crypto.subtle.exportKey('raw', pair.publicKey));
-    const privateKey = pair.privateKey;
-    return {
-      publicKey,
-      async sign(payload: string) {
-        const data = new TextEncoder().encode(payload);
-        return base64(await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, data));
-      },
-    };
+    return identityFromPair(pair);
   })();
   cached.catch(() => {
     cached = null;

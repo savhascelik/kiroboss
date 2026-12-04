@@ -101,7 +101,10 @@ The network is off by default. Open the online panel, type a handle, pick a spir
 - **1v1 spirit duel.** Click another player's spirit or the Duel button in the member list to send a request. Both players pick a weapon first (frost hammer, crescent blade, twin daggers or frost lance); on the field the Kiro model keeps choosing. Reach beats speed, speed beats area, area beats reach; the crescent is neutral. Two strikes landing at the same moment clash: the weapons lock, both spirits are pushed back and nobody takes damage. Pumpkin harvest charges a weapon-specific peak attack (hammer ground fissure, crescent frost arc, daggers chained shadow cuts, lance piercing beam). The camera keeps both spirits in frame and a knockout plays back in slow motion. The rules live in `packages/protocol`, so the server and the clients run the identical match. If nobody is online, the Ghost duel starts with zero wait; the Ghost picks its weapon from the duel seed.
 - **Worldwide leaderboard.** Ranked by Code per 100 credits from cumulative totals. A handle is ranked from 10 credits.
 
-What goes over the wire: your handle, public key and signature, spirit color, whether Kiro is working, the strike style, the duel weapon you picked, the tool category of each scored event, room boss damage, duel inputs and your cumulative Code and credit totals. What never does: code, prompts, file names or paths, folder names, tool input or output. Both the client and the server reject any message that carries such a field.
+- **Visible by default, hidden on request.** Signed-in players are public: visitors on boss.flownie.com see them in the "Online now" list and can watch their field. **Appear offline** in the online panel (or on the site) removes you from lists, spectating, profiles and public boards.
+- **Pair a browser.** **Pair a browser** shows a one-time code (`XXXX-XXXX`, 5 minutes). Typing it in the site's online panel lets that browser's own key act for your handle for 7 days, signed by this extension's key. Paired browsers are listed with **Revoke**; they can play and duel, but scores come only from the extension.
+
+What goes over the wire: your handle, public key and signatures (with a fresh nonce and timestamp), spirit color, visibility, whether Kiro is working, the strike style, the duel weapon you picked, the tool category of each scored event and pass or fail when it was a test, room boss damage, duel inputs, your cumulative Code and credit totals and the number of bosses cut. What never does: code, prompts, file names or paths, folder names, tool input or output. Both the client and the server reject any message that carries such a field.
 
 ## Browser showcase
 
@@ -135,6 +138,8 @@ pnpm --filter @kiro-boss/arena-server start      # http://localhost:8787, WebSoc
 docker build -f apps/arena-server/Dockerfile -t kiro-boss-arena .
 docker run -d -p 8787:8787 -e TRUST_PROXY=1 -v kiro-boss-data:/data kiro-boss-arena
 ```
+
+The served site opens on the demo field. Around it: a quiet "Online now" list (`@handle`, spirit color, state, season rank), spectating a player (`#watch/<handle>`, a field the browser grows from the player's seed and activity categories only, 10 s late), live duels read-only (`#duel/<id>`, the same frames the players get), the leaderboard (`#board`, tabs all-time, this season, today and the Preseason archive), profiles with a report action (`#u/<handle>`), the pairing-code field and the Open VSX link. Everything except pairing and play uses the anonymous read-only channel and the public API.
 
 Besides the arena, the server runs a read-only spectator channel (`/watch`), a small public API (`/api/season`, `/api/board`, `/api/profile/<handle>`, `/api/report`), seasons with a Preseason archive, visibility, browser pairing and a ban list file. See `apps/arena-server/README.md` for environment variables, the data volume, backups, the ban list, CSP, Docker and TLS, and `.kiro/specs/phase-b/design.md` for the wire contract.
 

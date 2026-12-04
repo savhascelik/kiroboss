@@ -140,3 +140,9 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 .pip.is-on { background: var(--frost); border-color: var(--frost); box-shadow: 0 0 6px var(--frost); }
 .duel-timer { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .duel-leave { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); pointer-events: auto; }
+/* Account: visibility switch and browser pairing. */
+.account .toggle { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; cursor: pointer; }
+.delegates { margin: 0; padding: 0; list-style: none; }
+.delegates li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.pair-box { margin: 6px 0; padding: 8px; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; }
+.pair-code { font-family: var(--vscode-editor-font-family); font-size: 20px; letter-spacing: 0.16em; margin-bottom: 4px; }

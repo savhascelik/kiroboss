@@ -13,6 +13,7 @@ import {
   type RoomMember,
   type ServerMessage,
   type StrikeStyle,
+  type TestOutcome,
   type ToolCategory,
 } from '@kiro-boss/protocol';
 import type { GameEngine } from '../engine.js';
@@ -46,7 +47,7 @@ export class OnlineAdapter {
   private readonly spirits = new Set<string>();
   private readonly bosses = new Set<string>();
   private readonly sessions = new Set<string>();
-  private pulses: ToolCategory[] = [];
+  private pulses: Array<{ category: ToolCategory; test?: TestOutcome }> = [];
   private sent: { working: boolean; style: StrikeStyle } | null = null;
   private lastPulse = -Infinity;
   private lastHit = -Infinity;
@@ -151,7 +152,9 @@ export class OnlineAdapter {
     else if (event.trigger === 'Stop') this.sessions.delete(event.sessionId);
     else if (event.trigger === 'PostToolUse') {
       this.sessions.add(event.sessionId);
-      this.pulses.push(toolCategory(event.toolName));
+      const category = toolCategory(event.toolName);
+      // The test outcome travels as pass or fail only.
+      this.pulses.push(event.test ? { category, test: event.test } : { category });
       if (this.pulses.length > MAX_QUEUED_PULSES) this.pulses.shift();
     }
   }
@@ -167,7 +170,7 @@ export class OnlineAdapter {
     }
     if (this.pulses.length > 0 && nowMs - this.lastPulse >= PULSE_GAP_MS) {
       this.lastPulse = nowMs;
-      out.push({ t: 'field.pulse', category: this.pulses.shift()! });
+      out.push({ t: 'field.pulse', ...this.pulses.shift()! });
     }
     if (nowMs - this.lastHit >= HIT_EVERY_MS) {
       this.lastHit = nowMs;

@@ -1,6 +1,7 @@
 import { GameEngine, OnlineAdapter, type World } from '@kiro-boss/game-engine';
 import { BossRenderer, SoundBoard } from '@kiro-boss/renderer';
 import type { HostMessage, OnlineState, WindowRef } from '../shared/messages.js';
+import { AccountPanel } from './account-panel.js';
 import { handleNotice } from './arena.js';
 import { DemoField } from './demo.js';
 import { Dock } from './dock.js';
@@ -54,6 +55,7 @@ const panel = new OnlinePanel(overlay, {
   onRemoveHook: () => send({ type: 'remove' }),
   onSetupHook: () => setupCard.open(),
 });
+const account = new AccountPanel(panel.slot, (message) => send({ type: 'arenaSend', message }));
 const duelView = new DuelHudView($('duel'), overlay, () => duels.leave());
 const duels = new DuelControl(duelView, sound);
 const roundShow = new RoundShow($('stage'), overlay);
@@ -120,6 +122,7 @@ function setWindows(next: readonly WindowRef[]): void {
 function setOnline(next: OnlineState): void {
   online = next;
   panel.setOnline(next);
+  account.setOnline(next);
   if (next.status !== 'online') {
     adapter.reset();
     duels.dropRemote();
@@ -165,6 +168,7 @@ function receive(message: HostMessage): void {
       setOnline(message.online);
       return;
     case 'arena': {
+      account.receive(message.message);
       const notice = adapter.receive(message.message);
       if (notice) handleNotice(notice, { panel, duels, duelView, sound, pick });
       return;

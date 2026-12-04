@@ -15,9 +15,10 @@ export class StatsReporter {
     this.lastAt = nowMs;
     const code = Math.max(0, Math.floor(world.stats.code));
     const credits = Math.max(0, Math.round(world.stats.creditsUsed * 1e4) / 1e4);
-    const key = `${code}|${credits}`;
+    const bosses = Math.max(0, Math.floor(world.stats.bosses));
+    const key = `${code}|${credits}|${bosses}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
-    send({ type: 'stats', code, credits });
+    send({ type: 'stats', code, credits, bosses });
   }
 }

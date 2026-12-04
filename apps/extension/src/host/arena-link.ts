@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import {
   MAX_WIRE_BYTES,
-  authPayload,
+  authPayloadV2,
+  delegationPayload,
   isClientMessage,
   isServerMessage,
   type ClientMessage,
@@ -24,6 +26,10 @@ export interface ArenaLinkOptions {
 const MAX_INCOMING = 256 * 1024;
 const BACKOFF_MIN = 2_000;
 const BACKOFF_MAX = 30_000;
+/** Sign-in errors retrying cannot fix; the user picks another handle or acts first. */
+const FATAL: ReadonlySet<string> = new Set(['auth-failed', 'handle-taken', 'handle-rejected', 'handle-cooldown', 'banned']);
+/** A fresh client nonce for signed messages (24 base64url characters). */
+export const clientNonce = (): string => randomBytes(18).toString('base64url');
 export function isArenaUrl(url: string): boolean {
   try {
     const u = new URL(url);
@@ -39,6 +45,8 @@ export class ArenaLink {
   private backoff = BACKOFF_MIN;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private state: OnlineState = { status: 'off' };
+  /** Server clock minus ours, from hello, so signed timestamps are never stale. */
+  private skew = 0;
   constructor(private readonly options: ArenaLinkOptions) {}
   get online(): OnlineState {
     return this.state;
@@ -68,6 +76,9 @@ export class ArenaLink {
   dispose(): void {
     this.account = null;
     this.close();
+  }
+  private now(): number {
+    return Date.now() + this.skew;
   }
   private setState(state: OnlineState): void {
     this.state = state;
@@ -131,17 +142,32 @@ export class ArenaLink {
     if (!account || socket !== this.socket) return;
     switch (message.t) {
       case 'hello': {
+        this.skew = message.serverTime - Date.now();
         const identity = await this.options.identity();
         if (socket !== this.socket) return;
+        const nonce = clientNonce();
+        const ts = this.now();
         const auth: ClientMessage = {
           t: 'auth',
-          v: 1,
+          v: 2,
           handle: account.handle,
           publicKey: identity.publicKey,
-          signature: identity.sign(authPayload(message.nonce, account.handle)),
+          signature: identity.sign(authPayloadV2(message.nonce, nonce, ts, account.handle)),
           color: account.color,
+          nonce,
+          ts,
         };
         if (isClientMessage(auth)) socket.send(JSON.stringify(auth));
+        return;
+      }
+      case 'pair.code': {
+        // The code stays inactive until this key signs the delegation; only then the webview shows it.
+        const identity = await this.options.identity();
+        if (socket !== this.socket) return;
+        const nonce = clientNonce();
+        const ts = this.now();
+        const signature = identity.sign(delegationPayload(account.handle, message.pairCode, message.expiresAt, nonce, ts));
+        this.send({ t: 'pair.grant', pairCode: message.pairCode, nonce, ts, signature });
         return;
       }
       case 'welcome':
@@ -152,7 +178,7 @@ export class ArenaLink {
         this.send({ t: 'board.get' });
         break;
       case 'error':
-        if (!this.authed && (message.reason === 'auth-failed' || message.reason === 'handle-taken')) {
+        if ((!this.authed && FATAL.has(message.reason)) || message.reason === 'banned') {
           // Retrying cannot fix these; the user picks another handle.
           this.account = null;
           this.close();

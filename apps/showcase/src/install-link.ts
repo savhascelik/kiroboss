@@ -1,18 +1,11 @@
-/** Public Open VSX listing of the extension. */
-export const OPEN_VSX_URL = 'https://open-vsx.org/extension/savhascelik/kiro-boss';
+import { OPEN_VSX_URL, openVsxLink } from './online/open-vsx.js';
+
+/** Public Open VSX listing of the extension (one shared constant, see online/open-vsx.ts). */
+export { OPEN_VSX_URL };
 const CTA_KEY = 'kiro-boss.cta-closed';
-
 function link(parent: HTMLElement, cls: string, text: string): HTMLAnchorElement {
-  const a = document.createElement('a');
-  a.className = cls;
-  a.href = OPEN_VSX_URL;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  a.textContent = text;
-  parent.appendChild(a);
-  return a;
+  return openVsxLink(parent, text, cls);
 }
-
 function node(tag: 'div' | 'p' | 'button', cls: string, parent: HTMLElement, text?: string): HTMLElement {
   const n = document.createElement(tag);
   n.className = cls;
@@ -20,16 +13,21 @@ function node(tag: 'div' | 'p' | 'button', cls: string, parent: HTMLElement, tex
   parent.appendChild(n);
   return n;
 }
-
 /**
- * Where to get the extension: a quiet footer line, a small closable call-to-action card for the
- * demo stream, and a line right after the leaderboard inside the online panel.
+ * Where to get the extension: the one quiet footer line (with the Leaderboard link when the
+ * visitor pages are present), a small closable call-to-action card for the demo stream, and a
+ * line right after the leaderboard inside the online panel.
  */
-export function installLinks(stage: HTMLElement, onlinePanel: HTMLElement): void {
+export function installLinks(stage: HTMLElement, onlinePanel: HTMLElement, onBoard?: () => void): void {
   const footer = node('p', 'install-footer', stage);
   footer.append('Kiro Boss for Kiro IDE · ');
   link(footer, 'install-link', 'Open VSX');
-
+  if (onBoard) {
+    footer.append(' · ');
+    const board = node('button', 'install-link install-footer-board', footer, 'Leaderboard') as HTMLButtonElement;
+    board.type = 'button';
+    board.addEventListener('click', onBoard);
+  }
   if (localStorage.getItem(CTA_KEY) !== '1') {
     const card = node('div', 'install-card', stage);
     card.setAttribute('role', 'note');
@@ -43,7 +41,6 @@ export function installLinks(stage: HTMLElement, onlinePanel: HTMLElement): void
       card.remove();
     });
   }
-
   const board = onlinePanel.querySelector('.board');
   if (board) {
     const line = document.createElement('p');

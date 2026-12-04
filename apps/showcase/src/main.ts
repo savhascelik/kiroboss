@@ -8,6 +8,8 @@ import { Hud } from './hud.js';
 import { installLinks } from './install-link.js';
 import { MODEL_OPTIONS, ModelPicker, startWhispers } from './model-picker.js';
 import { OnlineMode } from './online/online-mode.js';
+import { siteEndpoints } from './online/site-api.js';
+import { SiteMode } from './online/site-mode.js';
 import { PeerSim } from './peer-sim.js';
 import { RoundShow } from './round-show.js';
 import { installSceneInput } from './scene-input.js';
@@ -16,6 +18,7 @@ import { startWeapon, WeaponPick } from './weapon-pick.js';
 import './style.css';
 import './duel.css';
 import './online.css';
+import './online/site.css';
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const stage = document.getElementById('stage') as HTMLElement;
 const dockRoot = document.getElementById('dock') as HTMLElement;
@@ -76,7 +79,9 @@ online = new OnlineMode({
   ghostSeed: () => duelSeed++,
   simHandle: (peerId) => peers?.handleOf(peerId) ?? null,
 });
-installLinks(stage, online.panel.panel);
+// Visitor pages: Online now, spectating, leaderboard and profiles (read-only).
+const site = new SiteMode(stage, siteEndpoints(params, location));
+installLinks(stage, online.panel.panel, () => site.openBoard());
 const panels: Record<DockPanel, { toggle(open?: boolean): boolean }> = { online: online.panel, model: picker };
 const dock = new Dock(dockRoot, {
   onMode: (mode) => canvas.classList.toggle('mode-seed', mode === 'seed'),
@@ -118,6 +123,7 @@ function step(dt: number, scale = 1): void {
   peers?.update(fieldDt);
   duel.update(dt, scale);
   roundWorld = roundShow.update(engine, dt, scale, document.visibilityState === 'visible' && !duel.active);
+  site.update(dt);
 }
 // `?duel=ghost` opens a ghost duel at once with `?weapon=` (or the last pick), `?panel=online|model` a popover,
 // `?t=<seconds>` fast-forwards before the first frame (snapshots), `?replay=1` replays the first round that ends in it.
@@ -137,7 +143,7 @@ new FrameLoop(renderer, fullTab, {
     online.tick(Date.now());
   },
   draw(dt) {
-    renderer.render(duel.world ?? roundWorld ?? engine.world, dt);
+    renderer.render(site.world ?? duel.world ?? roundWorld ?? engine.world, dt);
     hud.update(engine.world, dt, picker.budget, picker.model);
     dock.update(engine.world, demo.auto);
     dock.setPanel('online', !online.panel.panel.hidden);

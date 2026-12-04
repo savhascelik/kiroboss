@@ -17,11 +17,16 @@ export interface OnlinePanelHandlers {
 const REASONS: Record<string, string> = {
   'handle-taken': 'That handle belongs to another key. Pick another one.',
   'auth-failed': 'Sign-in was refused. Try again.',
+  'handle-rejected': 'That handle is reserved or not allowed. Pick another one.',
+  'handle-cooldown': 'This key changed its handle recently. Try again tomorrow.',
+  banned: 'This handle or key is banned from the arena.',
   network: 'The arena address is not valid.',
 };
 export class OnlinePanel {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
+  /** Holds the account and pairing section (rendered by AccountPanel). */
+  readonly slot: HTMLElement;
   private readonly board: HTMLElement;
   private readonly hook: HTMLElement;
   private online: OnlineState = { status: 'off' };
@@ -34,6 +39,7 @@ export class OnlinePanel {
     this.root = el('section', 'card online-panel', parent);
     this.root.hidden = true;
     this.body = el('div', '', this.root);
+    this.slot = el('div', '', this.root);
     this.board = el('div', 'board', this.root);
     this.hook = el('div', 'hook-line', this.root);
     this.render();

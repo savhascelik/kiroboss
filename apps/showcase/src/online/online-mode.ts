@@ -1,5 +1,5 @@
 import { OnlineAdapter, type GameEngine, type OnlineNotice } from '@kiro-boss/game-engine';
-import type { KiroEvent, WeaponFamily } from '@kiro-boss/protocol';
+import type { KiroEvent, ServerMessage, WeaponFamily } from '@kiro-boss/protocol';
 import type { SoundBoard } from '@kiro-boss/renderer';
 import type { DuelController } from '../duel-ui.js';
 import type { WeaponPick } from '../weapon-pick.js';
@@ -32,7 +32,7 @@ export class OnlineMode {
   constructor(private readonly o: OnlineModeOptions) {
     this.adapter = new OnlineAdapter(o.engine);
     this.link = new ArenaLink(arenaUrl(o.params), {
-      onMessage: (message) => this.notice(this.adapter.receive(message)),
+      onMessage: (message) => this.receive(message),
       onStatus: (status) => this.status(status),
     });
     this.panel = new OnlinePanel(o.parent, o.cardParent, {
@@ -42,7 +42,15 @@ export class OnlineMode {
       ghostDuel: () => this.ghostDuel(),
       answer: (duelId, accept) => this.answer(duelId, accept),
       loadBoard: () => this.link.send({ t: 'board.get' }),
+      pair: (pairCode, color) => this.link.pair(pairCode, color),
+      setVisibility: (visibility) => this.link.send({ t: 'visibility.set', visibility }),
     });
+  }
+  /** Account and pairing answers go to the panel; everything else through the field adapter. */
+  private receive(message: ServerMessage): void {
+    if (message.t === 'account') return this.panel.setAccount(message.role, message.visibility);
+    if (message.t === 'pair.ok') return this.panel.say(`Paired as @${message.handle}. Signing in…`);
+    this.notice(this.adapter.receive(message));
   }
   get online(): boolean {
     return this.link.online;

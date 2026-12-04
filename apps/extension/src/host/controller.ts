@@ -3,6 +3,7 @@ import { ARENA_URL, isOnlineColor, matches, HANDLE_PATTERN, type OnlineColor } f
 import * as vscode from 'vscode';
 import type { HostMessage, InitState, OnlineState, SetupState, WebviewMessage } from '../shared/messages.js';
 import { ArenaLink } from './arena-link.js';
+import { BossTally } from './boss-tally.js';
 import { CreditFeed } from './credit-feed.js';
 import { readAllowance, readArenaUrl, readResetDay, readWhispers, watchCredits, watchWhispers } from './credits.js';
 import { loadIdentity, type Identity } from './identity.js';
@@ -32,6 +33,7 @@ export class Controller implements vscode.Disposable {
   private readonly credits: CreditFeed;
   private readonly link: ArenaLink;
   private readonly scoring: Scoring;
+  private readonly bosses: BossTally;
   private readonly status: StatusItem;
   private readonly disposables: vscode.Disposable[] = [];
   private identity: Promise<Identity> | null = null;
@@ -45,13 +47,21 @@ export class Controller implements vscode.Disposable {
     const state = context.globalState;
     this.views = new ArenaViews(context.extensionUri, {
       onMessage: (m, v) => this.onMessage(m, v),
-      onOpen: (v) => this.scoring.open(v.id),
-      onClose: (v) => this.scoring.close(v.id, this.views.views.map((x) => x.id)),
+      onOpen: (v) => {
+        this.scoring.open(v.id);
+        this.bosses.open(v.id);
+      },
+      onClose: (v) => {
+        const open = this.views.views.map((x) => x.id);
+        this.scoring.close(v.id, open);
+        this.bosses.close(v.id, open);
+      },
       onVisibility: (v) => {
         if (v.visible) this.clearUnseen();
       },
     });
     this.scoring = new Scoring(new ScoreFile(bossPaths().scoreFile));
+    this.bosses = new BossTally(state);
     this.status = new StatusItem(FOCUS_COMMAND);
     const recorder = vscode.Uri.joinPath(context.extensionUri, 'dist', 'recorder.mjs').fsPath;
     this.setup = new Setup(context, recorder, (setup) => this.onSetup(setup));
@@ -184,7 +194,7 @@ export class Controller implements vscode.Disposable {
     if (!this.link.ready || Date.now() - this.lastSubmit < SUBMIT_EVERY_MS) return;
     this.lastSubmit = Date.now();
     const next = this.scoring.takeSubmission();
-    if (next) this.link.send({ t: 'score.submit', points: next.points, credits: next.credits });
+    if (next) this.link.send({ t: 'score.submit', points: next.points, credits: next.credits, bosses: this.bosses.next() });
   }
   private noteUnseen(count: number): void {
     if (this.views.views.some((v) => v.visible)) return;
@@ -221,6 +231,7 @@ export class Controller implements vscode.Disposable {
       case 'stats':
         // Credits reach the score from the credit feed (real when known), so the world report adds Code only.
         this.scoring.report(view.id, { code: message.code, credits: 0 });
+        if (message.bosses !== undefined) this.bosses.report(view.id, message.bosses);
         this.status.setCode(this.scoring.sessionCode);
         return;
       case 'setMuted':

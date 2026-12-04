@@ -5,9 +5,12 @@ import {
   ONLINE_COLORS,
   ROOM_CAPACITY,
   SPIRIT_PALETTE,
+  type AccountRole,
   type OnlineColor,
   type RoomMember,
+  type Visibility,
 } from '@kiro-boss/protocol';
+import { AccountBox } from './account-box.js';
 import type { LinkStatus } from './arena-link.js';
 import { BoardView } from './board-view.js';
 export interface PanelHandlers {
@@ -17,6 +20,8 @@ export interface PanelHandlers {
   ghostDuel(): void;
   answer(duelId: string, accept: boolean): void;
   loadBoard(): void;
+  pair(pairCode: string, color: OnlineColor): void;
+  setVisibility(visibility: Visibility): void;
 }
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -33,6 +38,12 @@ const STATUS_TEXT: Record<string, string> = {
   'handle-taken': 'That handle belongs to another key. Pick another.',
   network: 'The arena is not reachable right now.',
   'no-ed25519': 'This browser cannot create an Ed25519 key.',
+  'handle-rejected': 'That handle is reserved or not allowed. Pick another.',
+  'handle-cooldown': 'This key changed its handle recently. Try again tomorrow.',
+  banned: 'This handle or key is banned from the arena.',
+  revoked: 'The extension revoked this browser. Pair again with a new code.',
+  'pair-invalid': 'That code is wrong, used or expired. Ask the extension for a new one.',
+  stale: 'Your clock is far off. Check the time and try again.',
 };
 /** Online panel: one-step sign-in, the field's members with Duel buttons, the ghost, and the leaderboard. */
 export class OnlinePanel {
@@ -44,6 +55,7 @@ export class OnlinePanel {
   private readonly signOutBtn: HTMLButtonElement;
   private readonly board: BoardView;
   private readonly invite: HTMLElement;
+  private readonly account: AccountBox;
   private readonly tabs = new Map<'field' | 'board', [HTMLButtonElement, HTMLElement]>();
   private color: OnlineColor = 'amber';
   private online = false;
@@ -87,7 +99,8 @@ export class OnlinePanel {
       localStorage.setItem('kiro-boss.color', this.color);
       handlers.signIn(handle, this.color);
     });
-    this.status = node('p', 'pop-note', field, 'Network stays off until you sign in. Others see you in your color; you see yourself in pearl.');
+    this.status = node('p', 'pop-note', field, 'Network stays off until you sign in or pair. Others see you in your color; you see yourself in pearl.');
+    this.account = new AccountBox(field, { pair: (code) => handlers.pair(code, this.color), setVisibility: handlers.setVisibility }, (text) => this.say(text));
     this.members = node('ul', 'member-list', field);
     this.signOutBtn = node('button', 'pop-link', field, 'Sign out');
     this.signOutBtn.type = 'button';
@@ -118,13 +131,18 @@ export class OnlinePanel {
   }
   setStatus(link: LinkStatus): void {
     this.online = link.status === 'online';
-    this.form.hidden = link.status === 'online' || link.status === 'connecting';
+    this.form.hidden = link.status === 'online' || link.status === 'connecting' || link.status === 'pairing';
+    this.account.setSignedIn(link.status === 'online');
     this.signOutBtn.hidden = link.status === 'off' || link.status === 'error';
     if (link.status === 'online') this.say(`Signed in as @${link.handle}.`);
     else if (link.status === 'connecting') this.say(`Connecting as @${link.handle}…`);
+    else if (link.status === 'pairing') this.say('Pairing this browser…');
     else if (link.status === 'error') this.say(STATUS_TEXT[link.reason] ?? `Arena error: ${link.reason}.`);
     else this.say('Network is off.');
     if (!this.online) this.board.offline();
+  }
+  setAccount(role: AccountRole, visibility: Visibility): void {
+    this.account.setAccount(role, visibility);
   }
   setMembers(members: readonly RoomMember[], selfId: string | null): void {
     const rows: HTMLElement[] = [];

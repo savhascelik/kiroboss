@@ -10,6 +10,7 @@ import {
   isArrayOf,
   isBool,
   isClientMessage,
+  isInt,
   isKiroEvent,
   isNum,
   isOnlineColor,
@@ -96,14 +97,16 @@ export type WebviewMessage =
   | { type: 'update' }
   | { type: 'signIn'; handle: string; color: OnlineColor }
   | { type: 'signOut' }
-  /** 'auth' and 'score.submit' are host-only and rejected here. */
+  /** 'auth', 'score.submit' and 'pair.grant' are host-only (signed or scored there); 'pair.claim' is for browsers. All are rejected here. */
   | { type: 'arenaSend'; message: ClientMessage }
-  /** World totals of this webview. */
-  | { type: 'stats'; code: number; credits: number }
+  /** World totals of this webview; bosses: bosses cut on the live field. */
+  | { type: 'stats'; code: number; credits: number; bosses?: number }
   | { type: 'setMuted'; muted: boolean }
   | { type: 'setDemo'; demo: boolean }
   | { type: 'openFullTab' };
 
+/** Client messages the webview may never ask the host to send. */
+const HOST_ONLY: ReadonlySet<string> = new Set(['auth', 'score.submit', 'pair.grant', 'pair.claim']);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_TEXT;
 const isModel = (v: unknown) => v === null || (typeof v === 'string' && v.length <= 200);
 const isPaths = (v: unknown) => isArrayOf(v, 16, isText);
@@ -229,11 +232,15 @@ export function isWebviewMessage(value: unknown): value is WebviewMessage {
       return (
         only(m, 'message') &&
         isClientMessage(m.message) &&
-        m.message.t !== 'auth' &&
-        m.message.t !== 'score.submit'
+        !HOST_ONLY.has(m.message.t)
       );
     case 'stats':
-      return only(m, 'code', 'credits') && isNum(m.code, 0, 1e12) && isNum(m.credits, 0, 1e12);
+      return (
+        hasExactKeys(m, ['type', 'code', 'credits'], ['bosses']) &&
+        isNum(m.code, 0, 1e12) &&
+        isNum(m.credits, 0, 1e12) &&
+        (m.bosses === undefined || isInt(m.bosses, 0, 1e7))
+      );
     case 'setMuted':
       return only(m, 'muted') && isBool(m.muted);
     case 'setDemo':

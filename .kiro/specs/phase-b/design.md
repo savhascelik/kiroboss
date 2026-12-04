@@ -70,5 +70,12 @@ Server messages:
 - Showcase: an "Online now" list and spectator view (subscribe `lobby`, then `player:<h>` or `duel:<id>`; guard every packet with `isWatchServerMessage`), duel playback from `frames`, leaderboard tabs and a profile view from the HTTP API (guards `isPublicBoard`, `isPublicProfile`, `isSeasonList`), a pairing form (`pair.claim` then `auth` v2), a visibility switch, a report action, and the Open VSX link from one shared constant.
 - Extension: `auth` v2, `account` handling, visibility switch, pairing UI (`pair.begin` → sign `pair.grant` → show the code; list and revoke delegates), `score.submit.bosses`, `field.pulse.test`.
 
+## Client part as built
+- Site pages are hash routes on the one page (`#watch/<handle>`, `#duel/<id>`, `#board[/<scope>]`, `#u/<handle>`), so the static server needs no rewrites and the demo stays the default. While spectating, the renderer draws the spectator world instead of the demo; the demo HUD hides.
+- Spectator field: a `GameEngine(seed)` whose single hero is the player's spirit (color and `@handle`); each pulse becomes an unscored event of its category (and test outcome), spread over the packet period. Same seed and pulses, same field. Duel spectating mirrors the frames with `createRemoteDuel` and never sends input; both sides keep their own color and label.
+- Signed timestamps use the server clock offset from `hello` on both clients, so a skewed local clock does not read as `stale`.
+- The site's browser key wrapper lives in `key-pair.ts` (no DOM), so Node tests sign with the same code as the page.
+- The extension host answers `pair.code` with `pair.grant` itself; the webview only sees `pair.granted` and never handles a signature. Bosses cut are counted per window from the oldest view (`boss-tally.ts`) and sent cumulative, at most +50 above the last submit.
+
 ## Unverified
 - Behind the real TLS proxy: whether it forwards `Origin` and `Host` unchanged. `ALLOWED_ORIGINS` defaults to `https://boss.flownie.com`, so a rewritten `Host` still passes.

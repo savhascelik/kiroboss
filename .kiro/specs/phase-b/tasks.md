@@ -15,11 +15,12 @@ Two steps share one worktree: the server step (contract, server, specs, deploy n
 - [x] 10. Docker recipe with the data volume; specs and the arena-server README with deploy notes.
 
 ## Client step
-- [ ] 11. Site: "Online now" list, spectator field from seed and pulses, duel spectating from frames.
-- [ ] 12. Site: leaderboard tabs (all-time, this season, today, Preseason archive), profile view, report action.
-- [ ] 13. Site: pairing form (claim, then v2 auth), visibility switch; Open VSX link from one shared constant (footer, demo call-to-action, below the leaderboard).
-- [ ] 14. Extension: v2 auth, `account` state, visibility switch, pairing panel (code, linked browsers, revoke), `bosses` and `test` on the wire.
-- [ ] 15. Headless visual check: online list, spectator view, duel spectating, leaderboard tabs.
+- [x] 11. Site: "Online now" list, spectator field from seed and pulses, duel spectating from frames (pps/showcase/src/online/: watch-link, lobby-view, spectate-field, duel-watch, watch-bar, site-mode, hash routes in site-route).
+- [x] 12. Site: leaderboard tabs (all-time, this season, today, Preseason archive), profile view, report action (oard-sheet, profile-view, site-api).
+- [x] 13. Site: pairing form (claim, then v2 auth), visibility switch; Open VSX link from one shared constant OPEN_VSX_URL in open-vsx.ts (footer, call-to-action card in the online panel, below the leaderboard).
+- [x] 14. Extension: v2 auth with the server clock offset, `account` state, visibility switch, pairing panel (code, linked browsers, revoke) in `webview/account-panel.ts`; the host signs `pair.grant` itself and the webview may never send `pair.grant` or `pair.claim`; `bosses` (`host/boss-tally.ts`) and `test` (field adapter) on the wire.
+- [x] 15. Headless visual check against a local arena with bot players: online list, spectator view, duel spectating, leaderboard tabs, profile, pairing panel.
+- [x] 15a. Client tests: pairing end to end from the extension host and the site's signing code (valid, revoked, wrong key, expired), the site data path excluding hidden players, nothing private leaving the extension, deterministic spectator field, routes and code input.
 
 ## Integration
 - [ ] 16. One review pass, rebase onto `main`, `pnpm verify`, builds, `docker build`, VSIX, fast-forward.
