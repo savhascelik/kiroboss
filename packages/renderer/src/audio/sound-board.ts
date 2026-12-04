@@ -1,5 +1,6 @@
-import type { RendererListener } from '../types.js';
+import type { FxDetail, RendererListener } from '../types.js';
 import { playCue, playDuelFx, type SoundCue, type Voice } from './cues.js';
+import { playWeaponFx } from './weapon-sounds.js';
 
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
 
@@ -70,9 +71,9 @@ export class SoundBoard implements RendererListener {
     osc.stop(t + dur + 0.02);
   }
 
-  private hiss(from: number, to: number, dur: number, gain: number, type: BiquadFilterType = 'bandpass'): void {
+  private hiss(from: number, to: number, dur: number, gain: number, type: BiquadFilterType = 'bandpass', delay = 0): void {
     const ctx = this.ctx!;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const filter = ctx.createBiquadFilter();
@@ -96,18 +97,11 @@ export class SoundBoard implements RendererListener {
     return true;
   }
 
-  onFx(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string; frost?: boolean }): void {
+  onFx(kind: string, detail: FxDetail): void {
     if (!this.enabled || !this.ctx || !this.gate(kind, kind === 'collect' ? 55 : 35)) return;
     if (playDuelFx(this.voice, kind, detail)) return;
+    if (playWeaponFx(this.voice, kind, detail)) return;
     switch (kind) {
-      case 'strike':
-        this.hiss(4200, 700, detail.style === 'nova' ? 0.3 : 0.13, 0.5);
-        this.tone(1500 + Math.random() * 300, 1100, 0.16, 0.09, 'sine');
-        if (detail.crit) {
-          this.tone(2600, 2000, 0.25, 0.08, 'triangle');
-          this.tone(110, 50, 0.22, 0.4);
-        }
-        return;
       case 'dash':
         this.hiss(6000, 1800, 0.12, 0.22, 'highpass');
         return;

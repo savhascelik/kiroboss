@@ -15,8 +15,20 @@ export interface RendererOptions {
   bloom?: boolean;
 }
 
+/** What a sound cue may know about an effect. Weapon, technique, peak attack and headline word are strings. */
+export interface FxDetail {
+  crit?: boolean;
+  style?: string;
+  value?: number;
+  kind?: string;
+  frost?: boolean;
+  weapon?: string;
+  technique?: string;
+  attack?: string;
+  word?: string;
+}
 /** Hooks the renderer calls so the host can play sound without the renderer owning audio. */
 export interface RendererListener {
   /** `kind` is an FxEvent type: strike, dash, spawn, harvest, collect, ..., clash, charge, contribution. */
-  onFx?(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string; frost?: boolean }): void;
+  onFx?(kind: string, detail: FxDetail): void;
 }

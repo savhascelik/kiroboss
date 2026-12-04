@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { bladeGeometry, heroBodyGeometry, heroEyeGeometry } from '../geometry/hero.js';
+import { heroBodyGeometry, heroEyeGeometry } from '../geometry/hero.js';
+import { weaponGeometries, type WeaponGeometries } from '../geometry/weapons.js';
 import { faceGeometry, pumpkinGeometry, stemGeometry } from '../geometry/pumpkin.js';
 import { faceTexture, softDotTexture, type FaceVariant } from '../textures.js';
 import type { ParticleSystem } from '../fx/particles.js';
@@ -9,7 +10,7 @@ import type { Trail } from '../fx/trail.js';
 export interface Assets {
   heroBody: THREE.BufferGeometry;
   heroEye: THREE.BufferGeometry;
-  blade: THREE.BufferGeometry;
+  weapons: WeaponGeometries;
   pumpkin: THREE.BufferGeometry;
   bossPumpkin: THREE.BufferGeometry;
   stem: THREE.BufferGeometry;
@@ -34,7 +35,7 @@ export function createAssets(): Assets {
   return {
     heroBody: heroBodyGeometry(),
     heroEye: heroEyeGeometry(),
-    blade: bladeGeometry(),
+    weapons: weaponGeometries(),
     pumpkin: pumpkinGeometry(),
     bossPumpkin: pumpkinGeometry({ ribs: 14, squash: 0.7, groove: 0.14, dimple: 0.24, detail: 1.3 }),
     stem: stemGeometry(),

@@ -33,26 +33,6 @@ export function heroEyeGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Frost blade: a long, thin crystal with a sharp tip. Origin at the grip, pointing +y. */
-export function bladeGeometry(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(0.05, 0.1);
-  shape.lineTo(0.045, 0.72);
-  shape.lineTo(0, 0.95);
-  shape.lineTo(-0.045, 0.72);
-  shape.lineTo(-0.05, 0.1);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.012,
-    bevelEnabled: true,
-    bevelThickness: 0.012,
-    bevelSize: 0.012,
-    bevelSegments: 1,
-  });
-  geo.translate(0, 0, -0.006);
-  return geo;
-}
 
 /** Crescent arc in the XZ plane used by blade strikes (sweeps around +z). */
 export function arcGeometry(inner = 0.85, outer = 1.35, sweep = Math.PI * 0.95): THREE.BufferGeometry {

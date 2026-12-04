@@ -51,3 +51,13 @@ export function spiritLook(color: SpiritColor): HeroLook {
   const { body, rim, blade, trail } = SPIRIT_PALETTE[color];
   return { body, rim, blade, trail, scale: 1.15 };
 }
+/**
+ * A hero's look. Online spirits wear their chosen color at spirit scale. Local heroes with a
+ * spirit (each window, CLI and Crew session, duel sides) wear that color at their role's scale,
+ * so a Crew helper stays small. Without a spirit the role's own look is used.
+ */
+export function heroLook(hero: { role: HeroRole; spirit: SpiritColor | null; peerId: string | null }): HeroLook {
+  if (!hero.spirit) return HERO_LOOKS[hero.role];
+  const look = spiritLook(hero.spirit);
+  return hero.peerId === null ? { ...look, scale: HERO_LOOKS[hero.role].scale } : look;
+}

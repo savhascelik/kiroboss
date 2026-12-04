@@ -1,25 +1,34 @@
-import { leadHero, type World } from '@kiro-boss/game-engine';
+import { leadHero, type Hero, type World } from '@kiro-boss/game-engine';
+import { comboStep, techniqueForCategory } from '@kiro-boss/protocol';
 import type * as THREE from 'three';
 import type { ActorContext } from './assets.js';
 import { FoeView } from './foe-view.js';
-import { HeroView } from './hero-view.js';
-
+import { HeroView, type StrikeCue } from './hero-view.js';
+/**
+ * The technique a hero is swinging with: the tool category of the foe it targets picks it,
+ * and the combo step counts this swing (the strike count rises when the hit lands).
+ */
+export function strikeCue(world: World, hero: Hero): StrikeCue {
+  const foe = hero.targetId === null ? undefined : world.foes.find((f) => f.id === hero.targetId);
+  const target = foe?.pos ?? (hero.targetId === null ? undefined : world.heroes.find((h) => h.id === hero.targetId)?.pos);
+  return {
+    technique: foe ? techniqueForCategory(foe.category) : 'basic',
+    combo: comboStep(hero.hitDone ? hero.strikes : hero.strikes + 1),
+    targetDistance: target ? Math.hypot(target.x - hero.pos.x, target.z - hero.pos.z) : 2,
+  };
+}
 /** Keeps one view per hero and foe, creating and disposing them as the world changes. */
 export class ActorSync {
   private readonly heroes = new Map<number, HeroView>();
   private readonly foes = new Map<number, FoeView>();
-
   constructor(private readonly ctx: ActorContext) {}
-
   heroLook(id: number): { blade: number; rim: number } | null {
     const view = this.heroes.get(id);
     return view ? { blade: view.look.blade, rim: view.look.rim } : null;
   }
-
   flashHero(id: number, amount: number): void {
     this.heroes.get(id)?.flash(amount);
   }
-
   /** Drops every view (a different World is about to be drawn). */
   reset(): void {
     for (const view of this.heroes.values()) view.dispose();
@@ -36,7 +45,7 @@ export class ActorSync {
         view = new HeroView(this.ctx, hero);
         this.heroes.set(hero.id, view);
       }
-      view.update(hero, dt, now, camera, world.running);
+      view.update(hero, strikeCue(world, hero), dt, now, camera, world.running);
     }
     for (const [id, view] of this.heroes) {
       if (!seenHeroes.has(id)) {
@@ -44,7 +53,6 @@ export class ActorSync {
         this.heroes.delete(id);
       }
     }
-
     const lead = leadHero(world);
     const seenFoes = new Set<number>();
     for (const foe of world.foes) {

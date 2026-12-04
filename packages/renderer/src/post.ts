@@ -36,14 +36,17 @@ const FinishShader = {
 export interface Post {
   render(time: number): void;
   setSize(width: number, height: number): void;
+  /** Turns the bloom pass on or off; vignette and grain stay. */
+  setBloom(on: boolean): void;
   dispose(): void;
 }
 
-export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Post {
+export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, bloomOn = true): Post {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const size = renderer.getSize(new THREE.Vector2());
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.42, 0.5, 0.86);
+  bloom.enabled = bloomOn;
   composer.addPass(bloom);
   const finish = new ShaderPass(FinishShader);
   composer.addPass(finish);
@@ -57,6 +60,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(width, height);
       bloom.resolution.set(width / 2, height / 2);
+    },
+    setBloom(on) {
+      bloom.enabled = on;
     },
     dispose() {
       composer.dispose();
