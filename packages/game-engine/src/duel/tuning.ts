@@ -40,7 +40,8 @@ export const GHOST = {
   speed: 0.92,
   strikeCooldownBonus: 0.1,
   frostAt: DUEL_RULES.maxCharge,
-  frostRange: 6,
+  /** Releases this much inside its weapon's peak range (crescent: 7 - 1 = 6). */
+  frostMargin: 1,
 } as const;
 
 export const COUNTDOWN_TICKS = Math.round(DUEL_RULES.countdownSeconds * 60);

@@ -1,6 +1,7 @@
-import type { SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
+import { spiritForSession, type SpiritColor, type StrikeStyle, type ToolCategory } from '@kiro-boss/protocol';
 import { harvestFoe } from './combat.js';
 import { range } from './rng.js';
+import { restyle } from './show/words.js';
 import { spawnFoe } from './spawn.js';
 import { PULSES_PER_SPIRIT } from './tuning.js';
 import type { Hero, Vec2, World } from './types.js';
@@ -33,7 +34,8 @@ function addHero(world: World, sessionId: string, style: StrikeStyle, look: Pick
   const existing = world.heroes.find((h) => h.sessionId === sessionId);
   if (existing) {
     if (existing.action === 'leave') existing.action = 'idle';
-    Object.assign(existing, look, { style });
+    Object.assign(existing, look);
+    restyle(world, existing, style);
     return existing;
   }
   const hero: Hero = {
@@ -99,7 +101,12 @@ function roomBossDown(world: World, bossId: string): void {
 export function applyPeer(world: World, input: PeerInput): void {
   switch (input.type) {
     case 'windowJoin': {
-      const hero = addHero(world, WINDOW_PREFIX + input.windowId, 'lance', { spirit: null, label: null, folder: null, peerId: null });
+      const hero = addHero(world, WINDOW_PREFIX + input.windowId, 'lance', {
+        spirit: spiritForSession(input.windowId),
+        label: null,
+        folder: input.folder ?? null,
+        peerId: null,
+      });
       hero.action = 'rest';
       return;
     }
@@ -115,7 +122,7 @@ export function applyPeer(world: World, input: PeerInput): void {
       return;
     case 'spiritState': {
       const hero = heroByPeer(world, input.peerId);
-      if (hero) hero.style = input.style;
+      if (hero) restyle(world, hero, input.style);
       return;
     }
     case 'spiritPulse':

@@ -2,6 +2,8 @@ import type { ToolCategory } from '@kiro-boss/protocol';
 import { nextRandom, range } from './rng.js';
 import { FOES, MAX_FOES } from './tuning.js';
 import type { Foe, FoeKind, Vec2, World } from './types.js';
+import { recordMoment } from './show/round.js';
+import { emitHeadline, fieldNow } from './show/words.js';
 import { allocId, distance, emit, leadHero } from './world.js';
 
 export interface SpawnOptions {
@@ -77,6 +79,11 @@ export function spawnFoe(
   if (!practice) world.stats.pendingCode += foe.value;
   if (kind === 'boss' && !practice) world.stats.bosses += 1;
   emit(world, { type: 'spawn', foeId: foe.id, kind, x: pos.x, z: pos.z });
+  // Local and shared room bosses both rise with a headline; player-planted practice pumpkins never are bosses.
+  if (kind === 'boss') {
+    recordMoment(world, 'boss', pos.x, pos.z);
+    emitHeadline(world, 'BOSS', pos.x, pos.z, fieldNow(world));
+  }
   return foe;
 }
 

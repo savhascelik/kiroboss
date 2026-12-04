@@ -1,19 +1,14 @@
-import { strikeStyleForModel, type KiroEvent } from '@kiro-boss/protocol';
-import { applyCommand, type PlayerCommand } from './commands.js';
-import { applyEvent } from './events.js';
-import { applyPeer, type PeerInput } from './peers.js';
-import { followsLocalModel } from './sessions.js';
+import type { KiroEvent } from '@kiro-boss/protocol';
+import type { PlayerCommand } from './commands.js';
+import { applyInput, type EngineInput } from './inputs.js';
+import type { PeerInput } from './peers.js';
+import { RoundRecorder } from './replay/round-recorder.js';
+import { RoundReplay } from './replay/round-replay.js';
 import type { ReplayPlayer } from './show-types.js';
 import { stepWorld } from './step.js';
 import { TICK } from './tuning.js';
 import type { World } from './types.js';
 import { createWorld } from './world.js';
-
-type Input =
-  | { kind: 'event'; event: KiroEvent }
-  | { kind: 'command'; command: PlayerCommand }
-  | { kind: 'peer'; input: PeerInput }
-  | { kind: 'model'; model: string | null };
 
 /**
  * Fixed-step driver. Inputs are queued and applied at the next tick boundary,
@@ -21,7 +16,8 @@ type Input =
  */
 export class GameEngine {
   readonly world: World;
-  private readonly queue: Input[] = [];
+  private readonly queue: EngineInput[] = [];
+  private readonly recorder = new RoundRecorder();
   private accumulator = 0;
 
   constructor(seed = 1) {
@@ -60,24 +56,28 @@ export class GameEngine {
 
   /** Runs exactly one tick: drain queued inputs, then simulate. */
   tick(): void {
-    for (const input of this.queue.splice(0)) {
-      if (input.kind === 'event') applyEvent(this.world, input.event);
-      else if (input.kind === 'command') applyCommand(this.world, input.command);
-      else if (input.kind === 'peer') applyPeer(this.world, input.input);
-      else this.applyModel(input.model);
-    }
-    stepWorld(this.world, TICK);
+    const world = this.world;
+    const inputs = this.queue.splice(0);
+    const tick = world.tick;
+    const wasRunning = world.running;
+    const before = this.recorder.before(world, inputs);
+    for (const input of inputs) applyInput(world, input);
+    this.recorder.inputs(world, tick, inputs, wasRunning, before);
+    stepWorld(world, TICK);
+    this.recorder.after(world);
   }
 
-  private applyModel(model: string | null): void {
-    this.world.model = model;
-    const style = strikeStyleForModel(model);
-    for (const hero of this.world.heroes) if (followsLocalModel(hero)) hero.style = style;
-  }
-  /** Replay of the last round's best moment; null when there is none to show. */
+  /**
+   * Replay of the last round's best moment, rebuilt from the recorded inputs; null when there is
+   * none to show (no moments, or a round too long to record). Each call builds a fresh player.
+   */
   roundReplay(): ReplayPlayer | null {
-    return null;
+    const last = this.world.lastRound;
+    if (!last?.best) return null;
+    const tape = this.recorder.tapeFor(last.round);
+    return tape ? new RoundReplay(tape, last.best) : null;
   }
+
   /** Runs whole ticks covering `seconds` of simulated time (tests and replays). */
   runFor(seconds: number): void {
     const ticks = Math.round(seconds / TICK);
