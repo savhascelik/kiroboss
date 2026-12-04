@@ -143,6 +143,26 @@ The served site opens on the demo field. Around it: a quiet "Online now" list (`
 
 Besides the arena, the server runs a read-only spectator channel (`/watch`), a small public API (`/api/season`, `/api/board`, `/api/profile/<handle>`, `/api/report`), seasons with a Preseason archive, visibility, browser pairing and a ban list file. See `apps/arena-server/README.md` for environment variables, the data volume, backups, the ban list, CSP, Docker and TLS, and `.kiro/specs/phase-b/design.md` for the wire contract.
 
+## How it was built with Kiro
+
+The tracked `.kiro/` folder is the build record.
+
+- **Steering** (`.kiro/steering/`, always included): `product.md` holds the spirit, the zero-clutter UI rules, the metric and the isolation rules; `tech.md` the layer rules, the hook contract, the webview CSP and the 250-line limit; `structure.md` the layout and naming. Every session and every workflow step worked to these rules.
+- **Specs** (`.kiro/specs/`): one set per phase, written before the code and updated to match what shipped. Open questions (duel rules, how the git count fits the 250 ms hook budget, who owns online state) were decided in the design file of their phase, not in chat.
+
+  | Spec | What it built |
+  | --- | --- |
+  | `visual-core` | Deterministic engine, Three.js renderer, browser showcase |
+  | `phase-2` | Hook recorder and installer, extension, arena server, VSIX |
+  | `phase-a` | Weapons and techniques, words, camera director, round replay, duel weapons |
+  | `combat-quality` | 3D soil letters, telegraphs and dodges, monster attacks, Code theft, graves, midnight |
+  | `real-credits-live-code` | Real credits from local session records, live line Code, Crew cap |
+  | `phase-b` | Online list, spectating, seasons, browser pairing, security gates |
+
+- **Hooks**: the game itself runs on Kiro hooks (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Stop`). During development, `.kiro/hooks/line-limit.json` ran `scripts/check-lines.mjs` on every save and reported files that reached 250 lines.
+- **Agent**: `.kiro/agents/field-artist.json` is scoped to the renderer: procedural art only, no game rules, verified against the showcase.
+- **Workflows**: the visual core was built in one Vibe session and tuned against screenshots of the showcase (`?t=` fast-forwards the demo). Every later phase ran as a Kiro workflow: a plan, parallel tracks in their own git worktrees, integration, one review pass, one fix pass, then a fast-forward merge to `main`. `.kiro/workflows/phase-2.workflow.json` is the kept example. The single review pass found real bugs before each merge, among them score totals overwritten across windows, real credits counted twice after a settings change, and hidden players still visible in shared rooms.
+
 ## Check
 
 ```sh
