@@ -4,6 +4,7 @@ import type { RendererListener } from '../types.js';
 import type { ParticleSystem } from './particles.js';
 import { jitter, rand } from './random.js';
 import type { StrikeFx } from './strikes.js';
+import { playCharge, playClash, playContribution, type Burst } from './duel-fx.js';
 
 export interface DirectorTargets {
   glow: ParticleSystem;
@@ -21,6 +22,10 @@ export class FxDirector {
 
   constructor(private readonly t: DirectorTargets) {}
 
+  /** Moves the cursor to seq, so effects logged before a world swap are not replayed. */
+  reset(seq: number): void {
+    this.lastSeq = seq;
+  }
   consume(world: World): void {
     for (const record of world.fx) {
       if (record.seq <= this.lastSeq) continue;
@@ -29,6 +34,7 @@ export class FxDirector {
     }
   }
 
+  private readonly burstFn: Burst = (sys, x, y, z, n, speed, color, opts) => this.burst(sys, x, y, z, n, speed, color, opts);
   private burst(sys: ParticleSystem, x: number, y: number, z: number, n: number, speed: number, color: number, opts: { up?: number; gravity?: number; size?: number; life?: number } = {}): void {
     for (let i = 0; i < n; i++) {
       const a = rand() * Math.PI * 2;
@@ -160,6 +166,12 @@ export class FxDirector {
         this.t.listener.onFx?.(fx.type, {});
         return;
       }
+      case 'clash':
+        return playClash(this.t, this.burstFn, world, fx);
+      case 'charge':
+        return playCharge(this.t, world, fx);
+      case 'contribution':
+        return playContribution(this.t, this.burstFn, world, fx);
       case 'pause':
       case 'resume':
         this.t.listener.onFx?.(fx.type, {});

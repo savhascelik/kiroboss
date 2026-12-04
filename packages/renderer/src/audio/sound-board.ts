@@ -1,9 +1,9 @@
 import type { RendererListener } from '../types.js';
+import { playCue, playDuelFx, type SoundCue, type Voice } from './cues.js';
 
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
 
-/** UI moments that have their own synthesized cue. */
-export type SoundCue = 'duelStart' | 'duelWin' | 'duelLose' | 'invite';
+export type { SoundCue };
 
 /**
  * Small synthesized sound set (Web Audio only, no sample files).
@@ -44,8 +44,15 @@ export class SoundBoard implements RendererListener {
     void this.ctx?.suspend();
   }
 
-  /** Plays a UI cue. Placeholder: the game track implements it. */
-  cue(_kind: SoundCue): void {}
+  private readonly voice: Voice = {
+    tone: (...args) => this.tone(...args),
+    hiss: (...args) => this.hiss(...args),
+  };
+  /** Plays a UI cue (duel start and end, an incoming invite). Silent while muted. */
+  cue(kind: SoundCue): void {
+    if (!this.enabled || !this.ctx) return;
+    playCue(this.voice, kind);
+  }
 
   private tone(freq: number, end: number, dur: number, gain: number, type: OscillatorType = 'sine', delay = 0): void {
     const ctx = this.ctx!;
@@ -89,8 +96,9 @@ export class SoundBoard implements RendererListener {
     return true;
   }
 
-  onFx(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string }): void {
+  onFx(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string; frost?: boolean }): void {
     if (!this.enabled || !this.ctx || !this.gate(kind, kind === 'collect' ? 55 : 35)) return;
+    if (playDuelFx(this.voice, kind, detail)) return;
     switch (kind) {
       case 'strike':
         this.hiss(4200, 700, detail.style === 'nova' ? 0.3 : 0.13, 0.5);

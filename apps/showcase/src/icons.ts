@@ -9,4 +9,7 @@ export const ICONS = {
   sound: wrap('<path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
   muted: wrap('<path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   simulate: wrap('<path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>'),
+  model: wrap('<path d="M12 3l7 4.5v9L12 21l-7-4.5v-9Z"/><path d="M12 3v18M5 7.5l7 4.5 7-4.5"/>'),
+  duel: wrap('<path d="M5 3.5l9.5 9.5M3.5 5 5 3.5M13 16l3-3M15 18l3-3"/><path d="M19 3.5 9.5 13M20.5 5 19 3.5M11 16l-3-3M9 18l-3-3"/><path d="M16.5 17.5l3 3M7.5 17.5l-3 3"/>'),
+  online: wrap('<circle cx="8.5" cy="9" r="3"/><circle cx="16" cy="10" r="2.4"/><path d="M3.5 19c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M14 15.2c.6-.3 1.3-.5 2-.5 2 0 3.6 1.4 4 4.3"/>'),
 } as const;

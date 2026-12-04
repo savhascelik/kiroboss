@@ -20,6 +20,13 @@ export class ActorSync {
     this.heroes.get(id)?.flash(amount);
   }
 
+  /** Drops every view (a different World is about to be drawn). */
+  reset(): void {
+    for (const view of this.heroes.values()) view.dispose();
+    for (const view of this.foes.values()) view.dispose();
+    this.heroes.clear();
+    this.foes.clear();
+  }
   sync(world: World, dt: number, now: number, camera: THREE.Camera): void {
     const seenHeroes = new Set<number>();
     for (const hero of world.heroes) {

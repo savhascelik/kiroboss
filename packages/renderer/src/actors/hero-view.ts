@@ -2,13 +2,20 @@ import type { Hero } from '@kiro-boss/game-engine';
 import { STYLES } from '@kiro-boss/game-engine';
 import * as THREE from 'three';
 import type { Trail } from '../fx/trail.js';
-import { HERO_LOOKS, type HeroLook } from '../palette.js';
+import { HERO_LOOKS, spiritLook, type HeroLook } from '../palette.js';
 import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
 import { heroMaterial, type HeroMaterial } from './hero-material.js';
 import { bladePose } from './blade-pose.js';
+import { HeroLabel } from './label.js';
 import { jitter, rand } from '../fx/random.js';
 
 const AFTERIMAGES = 5;
+/** Online spirits and duel sides wear their chosen color; everyone else the look of their role. */
+function lookFor(hero: Hero): HeroLook {
+  if (!hero.spirit) return HERO_LOOKS[hero.role];
+  const look = spiritLook(hero.spirit);
+  return hero.role === 'main' ? { ...look, scale: HERO_LOOKS.main.scale } : look;
+}
 
 /** Visual for one hero. Reads the hero's simulated state; owns only cosmetic motion. */
 export class HeroView {
@@ -24,6 +31,7 @@ export class HeroView {
   private readonly bladeMat: THREE.MeshBasicMaterial;
   private readonly trail: Trail;
   private readonly ghosts: Array<{ mesh: THREE.Mesh; t: number }> = [];
+  private readonly label: HeroLabel | null;
   private facing = 0;
   private height = 0.3;
   private stretch = 0;
@@ -32,7 +40,7 @@ export class HeroView {
   private readonly center = new THREE.Vector3();
 
   constructor(private readonly ctx: ActorContext, hero: Hero) {
-    this.look = HERO_LOOKS[hero.role];
+    this.look = lookFor(hero);
     const { assets, scene } = ctx;
     this.mat = heroMaterial(this.look.body, this.look.rim);
     const body = new THREE.Mesh(assets.heroBody, this.mat.material);
@@ -79,6 +87,7 @@ export class HeroView {
       this.ghosts.push({ mesh, t: 1 });
     }
     this.facing = hero.facing;
+    this.label = hero.label ? new HeroLabel(scene, hero.label, this.look.rim) : null;
   }
 
   flash(amount = 1): void {
@@ -144,6 +153,7 @@ export class HeroView {
     const width = dashing ? 0.34 : Math.min(0.16, speed * 0.025);
     this.trail.push(this.center, now, width * presence);
     this.trail.update(camera, now);
+    this.label?.update(hero.pos.x, this.inner.position.y + 1.45 * presence, hero.pos.z, camera, hero.presence);
 
     this.ghostClock += dt;
     if (dashing && this.ghostClock > 0.03) {
@@ -175,6 +185,7 @@ export class HeroView {
     this.group.removeFromParent();
     this.shadow.removeFromParent();
     this.trail.dispose();
+    this.label?.dispose();
     for (const ghost of this.ghosts) ghost.mesh.removeFromParent();
     this.mat.material.dispose();
     this.bladeMat.dispose();

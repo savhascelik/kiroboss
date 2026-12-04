@@ -38,6 +38,8 @@ export class BossRenderer {
   private post: Post | null = null;
   private clock = 0;
   private readonly avoid: Avoider[] = [];
+  private world: World | null = null;
+  private readonly probe = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement, options: RendererOptions = {}, listener: RendererListener = {}) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -95,6 +97,15 @@ export class BossRenderer {
     this.clock += step;
     const now = this.clock;
 
+    if (this.world !== world) {
+      // A different World (a duel starting or ending): rebuild the views and skip its old effects.
+      if (this.world) {
+        this.actors.reset();
+        this.director.reset(world.fxSeq);
+        this.rig.reset();
+      }
+      this.world = world;
+    }
     this.actors.sync(world, step, now, this.rig.camera);
     this.director.consume(world);
     this.rig.update(world, step, now);
@@ -129,11 +140,27 @@ export class BossRenderer {
     return this.rig.groundAt(x, y);
   }
 
-  /** Id of the hero whose chest point is within 28 CSS px of the pointer. Placeholder: the game track implements it. */
-  pickHero(_clientX: number, _clientY: number): number | null {
-    return null;
+  /** Id of the hero whose chest point is within 28 CSS px of the pointer, nearest first. */
+  pickHero(clientX: number, clientY: number): number | null {
+    const world = this.world;
+    if (!world) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    let best: number | null = null;
+    let bestGap = 28;
+    for (const hero of world.heroes) {
+      if (hero.action === 'leave') continue;
+      this.probe.set(hero.pos.x, 0.9, hero.pos.z).project(this.rig.camera);
+      if (this.probe.z > 1 || this.probe.z < -1) continue;
+      const sx = rect.left + ((this.probe.x + 1) / 2) * rect.width;
+      const sy = rect.top + ((1 - this.probe.y) / 2) * rect.height;
+      const gap = Math.hypot(sx - clientX, sy - clientY);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = hero.id;
+      }
+    }
+    return best;
   }
-
   dispose(): void {
     this.post?.dispose();
     this.gl.dispose();

@@ -29,7 +29,12 @@ export interface DockHandlers {
   onNova(): void;
   onSound(): boolean;
   onSimulate(action: SimAction): void;
+  /** One click: a duel against the Duel Champion Ghost (or a live duel request when online). */
+  onDuel(): void;
+  /** Toggles a popover; returns whether it is now open. */
+  onPanel(panel: DockPanel): boolean;
 }
+export type DockPanel = 'online' | 'model';
 
 function button(parent: HTMLElement, cls: string, label: string, html: string): HTMLButtonElement {
   const b = document.createElement('button');
@@ -48,6 +53,7 @@ export class Dock {
   private readonly nova: HTMLButtonElement;
   private readonly auto: HTMLButtonElement;
   private mode: PointerMode = 'mark';
+  private readonly panelButtons = new Map<DockPanel, HTMLButtonElement>();
 
   constructor(root: HTMLElement, private readonly handlers: DockHandlers) {
     const bar = document.createElement('div');
@@ -60,6 +66,13 @@ export class Dock {
     }
     this.nova = button(bar, 'dock-btn dock-nova', 'Frost nova (Space)', ICONS.nova);
     this.nova.addEventListener('click', () => handlers.onNova());
+    bar.appendChild(Object.assign(document.createElement('span'), { className: 'dock-sep' }));
+    button(bar, 'dock-btn', 'Duel the Ghost', ICONS.duel).addEventListener('click', () => handlers.onDuel());
+    for (const [panel, label] of [['online', 'Online field, duels and leaderboard'], ['model', 'Active model and credit budget']] as const) {
+      const b = button(bar, 'dock-btn', label, ICONS[panel]);
+      b.addEventListener('click', () => this.setPanel(panel, handlers.onPanel(panel)));
+      this.panelButtons.set(panel, b);
+    }
     const sep = document.createElement('span');
     sep.className = 'dock-sep';
     bar.appendChild(sep);
@@ -94,6 +107,9 @@ export class Dock {
     this.setMode('mark');
   }
 
+  setPanel(panel: DockPanel, open: boolean): void {
+    this.panelButtons.get(panel)?.classList.toggle('is-on', open);
+  }
   get pointerMode(): PointerMode {
     return this.mode;
   }

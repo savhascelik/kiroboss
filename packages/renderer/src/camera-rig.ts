@@ -34,6 +34,12 @@ export class CameraRig {
   }
 
   private placed = false;
+  /** Cuts to the next lead hero instead of gliding there (a different World). */
+  reset(): void {
+    this.placed = false;
+    this.trauma = 0;
+    this.restSpin = 0;
+  }
 
   update(world: World, dt: number, now: number): void {
     const lead = leadHero(world);
