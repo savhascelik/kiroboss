@@ -139,6 +139,9 @@ export class OnlineAdapter {
       case 'score.ok':
       case 'pong':
         return null;
+      default:
+        // Account, pairing and scoped-board messages are handled by the apps, not the field.
+        return null;
     }
   }
   /** Scored PostToolUse queues a pulse; prompts and Stop set the working flag. */

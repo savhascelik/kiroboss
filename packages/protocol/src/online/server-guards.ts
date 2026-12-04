@@ -1,6 +1,8 @@
 import { STRIKE_STYLES, TOOL_CATEGORIES } from '../classify.js';
 import { isOnlineColor } from '../spirits.js';
 import { isWeaponFamily } from '../weapons.js';
+import { ACCOUNT_SERVER_SHAPES, isSeasonInfo } from './account-guards.js';
+import { BOARD_SCOPES } from './account.js';
 import { GHOST_HANDLE, isDuelResult, isDuelSnapshot } from './duel.js';
 import { hasExactKeys, hasForbiddenKey, isArrayOf, isBool, isInt, isNum, isRecord, matches, oneOf, type Rec } from './guard-kit.js';
 import {
@@ -96,6 +98,13 @@ const SERVER_SHAPES: Readonly<Record<ServerMessage['t'], Shape>> = {
   board: (m) => only('entries', 'you')(m) && isArrayOf(m.entries, BOARD_SIZE, isBoardEntry) && (m.you === null || isBoardEntry(m.you)),
   'score.ok': (m) => only('entry')(m) && isBoardEntry(m.entry),
   pong: only(),
+  'board.scope': (m) =>
+    only('scope', 'season', 'entries', 'you')(m) &&
+    oneOf(BOARD_SCOPES, m.scope) &&
+    isSeasonInfo(m.season) &&
+    isArrayOf(m.entries, BOARD_SIZE, isBoardEntry) &&
+    (m.you === null || isBoardEntry(m.you)),
+  ...ACCOUNT_SERVER_SHAPES,
 };
 
 /** Guard for messages the server sends. Clients run it on every frame before acting on it. */

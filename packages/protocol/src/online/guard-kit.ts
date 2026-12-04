@@ -6,6 +6,9 @@
 export const FORBIDDEN_WIRE_KEYS: readonly string[] = [
   'code', 'prompt', 'path', 'filepath', 'file_path', 'file', 'cwd', 'dir', 'folder',
   'toolinput', 'tool_input', 'toolresponse', 'tool_response', 'content', 'diff', 'source', 'text', 'patch',
+  'filename', 'file_name', 'foldername', 'folder_name', 'directory', 'workspace', 'workspacefolder', 'workspace_folder',
+  'repo', 'repository', 'command', 'cmd', 'commandline', 'command_line', 'args', 'argv', 'script',
+  'stdout', 'stderr', 'output', 'body', 'message', 'comment', 'note', 'query', 'url', 'uri',
 ];
 
 const FORBIDDEN = new Set(FORBIDDEN_WIRE_KEYS);

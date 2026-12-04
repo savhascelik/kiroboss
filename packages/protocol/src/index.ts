@@ -11,3 +11,8 @@ export * from './online/messages.js';
 export * from './online/guard-kit.js';
 export * from './online/client-guards.js';
 export * from './online/server-guards.js';
+export * from './online/account.js';
+export * from './online/account-guards.js';
+export * from './online/handle-rules.js';
+export * from './online/watch.js';
+export * from './online/public-api.js';

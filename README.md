@@ -131,11 +131,12 @@ URL options:
 ```sh
 pnpm --filter @kiro-boss/showcase build
 pnpm --filter @kiro-boss/arena-server build
-pnpm --filter @kiro-boss/arena-server start      # http://localhost:8787, WebSocket on /ws
+pnpm --filter @kiro-boss/arena-server start      # http://localhost:8787, WebSocket on /ws, spectators on /watch
 docker build -f apps/arena-server/Dockerfile -t kiro-boss-arena .
+docker run -d -p 8787:8787 -e TRUST_PROXY=1 -v kiro-boss-data:/data kiro-boss-arena
 ```
 
-See `apps/arena-server/README.md` for environment variables, Docker and TLS.
+Besides the arena, the server runs a read-only spectator channel (`/watch`), a small public API (`/api/season`, `/api/board`, `/api/profile/<handle>`, `/api/report`), seasons with a Preseason archive, visibility, browser pairing and a ban list file. See `apps/arena-server/README.md` for environment variables, the data volume, backups, the ban list, CSP, Docker and TLS, and `.kiro/specs/phase-b/design.md` for the wire contract.
 
 ## Check
 

@@ -13,7 +13,11 @@ interface Room {
  */
 export class RoomHub {
   private readonly rooms = new Map<string, Room>();
-  constructor(private readonly bossSeconds?: number) {}
+  constructor(
+    private readonly bossSeconds?: number,
+    /** Called with the members who helped cut a room boss. */
+    private readonly onBossDown: (cutters: Peer[]) => void = () => {},
+  ) {}
   private room(peer: Peer): Room | null {
     return peer.roomId ? (this.rooms.get(peer.roomId) ?? null) : null;
   }
@@ -23,7 +27,14 @@ export class RoomHub {
       id,
       members,
       boss: new RoomBossState(
-        { id, memberIds: () => [...members.keys()], broadcast: (m) => this.send(room, m) },
+        {
+          id,
+          memberIds: () => [...members.keys()],
+          broadcast: (m) => {
+            this.send(room, m);
+            if (m.t === 'room.bossDown') this.onBossDown(m.by.flatMap((peerId) => members.get(peerId) ?? []));
+          },
+        },
         this.bossSeconds,
       ),
     };

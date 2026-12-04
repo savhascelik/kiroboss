@@ -118,6 +118,7 @@ export class TestClient {
     this.sendAuth(handle, color, id);
     const welcome = await this.next('welcome');
     this.peerId = welcome.peerId;
+    await this.next('account');
     return welcome;
   }
   /** Removes and returns the first message of type `t`, waiting up to `timeoutMs`. */

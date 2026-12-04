@@ -1,6 +1,8 @@
 import type { StrikeStyle, ToolCategory } from '../classify.js';
 import type { OnlineColor } from '../spirits.js';
 import type { WeaponFamily } from '../weapons.js';
+import type { TestOutcome } from '../events.js';
+import type { AccountRole, BoardScope, DelegateInfo, SeasonInfo, Visibility } from './account.js';
 import type { DuelInput, DuelResult, DuelSide, DuelSnapshot, GHOST_HANDLE } from './duel.js';
 
 /**
@@ -33,10 +35,26 @@ export function authPayload(nonce: string, handle: string): string {
   return `kiro-boss-auth:v1:${nonce}:${handle}`;
 }
 
+/**
+ * The first ten reasons are the 1.0.0 set. The rest are sent only to clients
+ * that use v2 auth or the Phase B messages; 1.0.0 clients get the old reason
+ * that means the same to them (see LEGACY_REASON).
+ */
 export const ARENA_ERROR_REASONS = [
   'bad-message', 'auth-failed', 'handle-taken', 'not-authenticated', 'rate-limited',
   'room-full', 'not-in-room', 'peer-busy', 'duel-missing', 'score-rejected',
+  'banned', 'handle-rejected', 'handle-cooldown', 'replayed', 'stale', 'pair-invalid', 'not-allowed', 'revoked',
 ] as const;
+export const LEGACY_REASON: Readonly<Partial<Record<ArenaErrorReason, ArenaErrorReason>>> = {
+  banned: 'auth-failed',
+  'handle-rejected': 'handle-taken',
+  'handle-cooldown': 'handle-taken',
+  replayed: 'auth-failed',
+  stale: 'auth-failed',
+  'pair-invalid': 'bad-message',
+  'not-allowed': 'bad-message',
+  revoked: 'auth-failed',
+};
 export type ArenaErrorReason = (typeof ARENA_ERROR_REASONS)[number];
 
 export interface RoomMember {
@@ -72,12 +90,27 @@ export interface DuelStartMessage {
 }
 
 export type ClientMessage =
-  /** publicKey: base64 raw 32 B; signature: base64 64 B over authPayload(nonce, handle). */
+  /** publicKey: base64 raw 32 B; signature: base64 64 B over authPayload(nonce, handle). 1.0.0 clients. */
   | { t: 'auth'; v: 1; handle: string; publicKey: string; signature: string; color: OnlineColor }
+  /** signature over authPayloadV2(serverNonce, nonce, ts, handle); nonce is the client's, ts in ms. */
+  | { t: 'auth'; v: 2; handle: string; publicKey: string; signature: string; color: OnlineColor; nonce: string; ts: number }
   | { t: 'room.join' }
   | { t: 'room.leave' }
   | { t: 'field.state'; working: boolean; style: StrikeStyle }
-  | { t: 'field.pulse'; category: ToolCategory }
+  /** test: outcome of a test run, when the event carried one. */
+  | { t: 'field.pulse'; category: ToolCategory; test?: TestOutcome }
+  /** Owner or delegate. Answered with `account`. */
+  | { t: 'visibility.set'; visibility: Visibility }
+  /** Owner only. Answered with `pair.code`. */
+  | { t: 'pair.begin' }
+  /** Owner only. signature over delegationPayload(handle, pairCode, expiresAt, nonce, ts). Answered with `pair.granted`. */
+  | { t: 'pair.grant'; pairCode: string; nonce: string; ts: number; signature: string }
+  /** Unauthenticated socket. signature over pairClaimPayload(pairCode, publicKey, nonce, ts) by the browser key. */
+  | { t: 'pair.claim'; pairCode: string; publicKey: string; nonce: string; ts: number; signature: string }
+  /** Owner only. Answered with `pair.delegates`. */
+  | { t: 'pair.list' }
+  /** Owner only. id: a delegate id or 'all'. Answered with `pair.delegates`. */
+  | { t: 'pair.revoke'; id: string }
   /** damage: integer 1..40 */
   | { t: 'field.hit'; bossId: string; damage: number }
   /** weapon: the sender's duel weapon; missing means DEFAULT_DUEL_WEAPON (older clients). */
@@ -86,9 +119,10 @@ export type ClientMessage =
   | { t: 'duel.bot'; weapon?: WeaponFamily }
   | { t: 'duel.input'; duelId: string; input: DuelInput }
   | { t: 'duel.forfeit'; duelId: string }
-  /** points: integer 0..1e9; credits: 0..1e7 */
-  | { t: 'score.submit'; points: number; credits: number }
-  | { t: 'board.get' }
+  /** points: integer 0..1e9; credits: 0..1e7; bosses: cumulative bosses cut on the local field, integer 0..1e7. */
+  | { t: 'score.submit'; points: number; credits: number; bosses?: number }
+  /** Without scope: the current season as a `board` message (1.0.0 clients). With scope: `board.scope`. */
+  | { t: 'board.get'; scope?: BoardScope }
   | { t: 'ping' };
 
 export type ServerMessage =
@@ -115,4 +149,16 @@ export type ServerMessage =
   /** entries: at most BOARD_SIZE */
   | { t: 'board'; entries: BoardEntry[]; you: BoardEntry | null }
   | { t: 'score.ok'; entry: BoardEntry }
-  | { t: 'pong' };
+  | { t: 'pong' }
+  /** Sent after `welcome` and after every `visibility.set`. */
+  | { t: 'account'; handle: string; role: AccountRole; visibility: Visibility }
+  /** The code is inactive until the owner answers with `pair.grant`. */
+  | { t: 'pair.code'; pairCode: string; expiresAt: number }
+  | { t: 'pair.granted'; pairCode: string; expiresAt: number }
+  /** To the browser that claimed a code: it may now auth as `handle` with its own key. */
+  | { t: 'pair.ok'; handle: string; expiresAt: number }
+  /** To the owner's sockets when a browser claimed its code. */
+  | { t: 'pair.linked'; delegate: DelegateInfo }
+  | { t: 'pair.delegates'; delegates: DelegateInfo[] }
+  /** entries: at most BOARD_SIZE; ranks count public handles only. */
+  | { t: 'board.scope'; scope: BoardScope; season: SeasonInfo; entries: BoardEntry[]; you: BoardEntry | null };

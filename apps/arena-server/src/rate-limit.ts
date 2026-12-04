@@ -18,6 +18,15 @@ export interface RateLimits {
   /** Limit violations inside `strikeWindowSeconds` that close the socket with 1008. */
   strikesToClose: number;
   strikeWindowSeconds: number;
+  /** Spectator sockets per IP and in total (0 disables the total cap). */
+  watchSocketsPerIp: number;
+  watchSockets: number;
+  /** Spectator frames per second and burst; going over closes the socket. */
+  watchMessagesPerSecond: number;
+  watchMessageBurst: number;
+  /** Public HTTP API requests per IP per minute, and reports per IP per hour. */
+  apiPerMinute: number;
+  reportsPerHour: number;
 }
 export const DEFAULT_LIMITS: Readonly<RateLimits> = {
   messagesPerSecond: 20,
@@ -31,6 +40,12 @@ export const DEFAULT_LIMITS: Readonly<RateLimits> = {
   socketsPerIp: 4,
   strikesToClose: 3,
   strikeWindowSeconds: 10,
+  watchSocketsPerIp: 6,
+  watchSockets: 2000,
+  watchMessagesPerSecond: 4,
+  watchMessageBurst: 8,
+  apiPerMinute: 60,
+  reportsPerHour: 6,
 };
 export function resolveLimits(overrides: Partial<RateLimits> = {}): RateLimits {
   const limits = { ...DEFAULT_LIMITS };
@@ -108,6 +123,33 @@ export class PeerLimits {
     return this.limits.strikesToClose > 0 && this.strikes.length >= this.limits.strikesToClose;
   }
 }
+/** One token bucket per IP, forgotten after `idleMs` without use. */
+export class IpBuckets {
+  private readonly buckets = new Map<string, { bucket: TokenBucket; at: number }>();
+  constructor(
+    private readonly perSecond: number,
+    private readonly capacity: number,
+    private readonly now: Clock,
+    private readonly idleMs = 3600_000,
+  ) {}
+
+  take(ip: string): boolean {
+    let entry = this.buckets.get(ip);
+    if (!entry) {
+      if (this.buckets.size > 50_000) this.sweep();
+      entry = { bucket: new TokenBucket(this.perSecond, this.capacity, this.now), at: 0 };
+      this.buckets.set(ip, entry);
+    }
+    entry.at = this.now();
+    return entry.bucket.take();
+  }
+
+  sweep(): void {
+    const t = this.now();
+    for (const [ip, entry] of this.buckets) if (t - entry.at > this.idleMs) this.buckets.delete(ip);
+  }
+}
+
 /** Per-IP socket count and auth attempts. */
 export class IpLimits {
   private readonly sockets = new Map<string, number>();

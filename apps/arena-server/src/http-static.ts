@@ -1,10 +1,20 @@
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-/** The showcase policy: no eval, no inline script, no remote origins. */
-export const SHOWCASE_CSP =
-  "default-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; " +
-  "style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** The public WebSocket origin the site connects to (arena and spectator channel). */
+export const DEFAULT_PUBLIC_WS = 'wss://boss.flownie.com';
+/**
+ * The site policy: scripts only from this origin (no inline script, no eval),
+ * network only to this origin and the public WebSocket endpoint.
+ */
+export function siteCsp(publicWs = DEFAULT_PUBLIC_WS): string {
+  return (
+    "default-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; " +
+    `style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ${publicWs}; ` +
+    "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  );
+}
+export const SHOWCASE_CSP = siteCsp();
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -18,13 +28,11 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
   '.txt': 'text/plain; charset=utf-8',
 };
-const BASE_HEADERS = {
-  'Content-Security-Policy': SHOWCASE_CSP,
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-} as const;
-function plain(res: ServerResponse, status: number, body: string, head: boolean): void {
-  res.writeHead(status, { ...BASE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+export function securityHeaders(csp: string): Record<string, string> {
+  return { 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+}
+function plain(res: ServerResponse, headers: Record<string, string>, status: number, body: string, head: boolean): void {
+  res.writeHead(status, { ...headers, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(head ? undefined : body);
 }
 /** Maps a URL path to a file inside `root`, or null when it escapes the root or cannot be decoded. */
@@ -45,15 +53,16 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
  * Serves the built showcase from `root`. GET and HEAD only; `/healthz` answers
  * `ok`. Anything outside the root, missing or not a file is a 404.
  */
-export function createStaticHandler(root: string) {
+export function createStaticHandler(root: string, csp = SHOWCASE_CSP) {
+  const BASE_HEADERS = securityHeaders(csp);
   return (req: IncomingMessage, res: ServerResponse): void => {
     const head = req.method === 'HEAD';
     if (req.method !== 'GET' && !head) {
       res.setHeader('Allow', 'GET, HEAD');
-      return plain(res, 405, 'method not allowed', head);
+      return plain(res, BASE_HEADERS, 405, 'method not allowed', head);
     }
     const rawPath = (req.url ?? '/').split('?')[0]!.split('#')[0]!;
-    if (rawPath === '/healthz') return plain(res, 200, 'ok', head);
+    if (rawPath === '/healthz') return plain(res, BASE_HEADERS, 200, 'ok', head);
     const file = resolveStaticPath(root, rawPath);
     let size = -1;
     try {
@@ -64,7 +73,7 @@ export function createStaticHandler(root: string) {
     } catch {
       size = -1;
     }
-    if (!file || size < 0) return plain(res, 404, 'not found', head);
+    if (!file || size < 0) return plain(res, BASE_HEADERS, 404, 'not found', head);
     const immutable = rawPath.startsWith('/assets/');
     res.writeHead(200, {
       ...BASE_HEADERS,

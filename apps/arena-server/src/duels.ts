@@ -9,6 +9,7 @@ import {
   type DuelOpponent,
   type DuelResult,
   type DuelSide,
+  type DuelSnapshot,
   type WeaponFamily,
 } from '@kiro-boss/protocol';
 import { memberOf, newId, newSeed, type Peer } from './peer.js';
@@ -26,16 +27,26 @@ interface Invite {
   weapon: WeaponFamily;
   timer: ReturnType<typeof setTimeout>;
 }
-interface LiveDuel {
-  id: string;
+/** A running duel. Side 1 is null for the Duel Champion Ghost. */
+export interface DuelInfo {
+  readonly id: string;
+  readonly seed: number;
+  readonly weapons: [WeaponFamily, WeaponFamily];
+  readonly sides: [Peer, Peer | null];
+}
+interface LiveDuel extends DuelInfo {
   sim: DuelSim;
-  /** Side 1 is null for the Duel Champion Ghost. */
-  sides: [Peer, Peer | null];
+}
+/** Spectator feed: the same snapshots the players get, and the result. */
+export interface DuelEvents {
+  frame(duelId: string, snapshot: DuelSnapshot): void;
+  end(duel: DuelInfo, result: DuelResult): void;
 }
 export interface DuelHubOptions {
   /** Sim ticks multiplier (tests run duels fast). */
   speed: number;
   inviteSeconds: number;
+  events?: DuelEvents;
 }
 type Outcome = ArenaErrorReason | null;
 const busy = (peer: Peer) => peer.duelId !== null || peer.inviteId !== null;
@@ -129,7 +140,7 @@ export class DuelHub {
     const seed = newSeed();
     const weapons: [WeaponFamily, WeaponFamily] = [weaponA, b ? (weaponB ?? DEFAULT_DUEL_WEAPON) : ghostWeapon(seed)];
     const sim = new DuelSim({ seed, ghost: b ? null : 1, weapons });
-    const duel: LiveDuel = { id, sim, sides: [a, b] };
+    const duel: LiveDuel = { id, seed, weapons, sim, sides: [a, b] };
     this.duels.set(id, duel);
     const opponentOf = (p: Peer | null): DuelOpponent =>
       p
@@ -169,9 +180,15 @@ export class DuelHub {
     const snapshot = duel.sim.snapshot();
     snapshot.fx = snapshot.fx.slice(-MAX_SNAPSHOT_FX);
     for (const p of duel.sides) p?.send({ t: 'duel.state', duelId: duel.id, snapshot });
+    this.options.events?.frame(duel.id, snapshot);
+  }
+
+  info(duelId: string): DuelInfo | null {
+    return this.duels.get(duelId) ?? null;
   }
   private end(duel: LiveDuel, result: DuelResult, gone?: Peer): void {
     if (!this.duels.delete(duel.id)) return;
+    this.options.events?.end(duel, result);
     for (const p of duel.sides) {
       if (!p) continue;
       p.duelId = null;
