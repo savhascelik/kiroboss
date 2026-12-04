@@ -47,6 +47,22 @@ describe('originFor and presence', () => {
     expect(originFor('C:/w/lib/x', ['C:/w/lib'], [other])).toEqual({ origin: 'self' });
   });
   it('lists other windows until their own session shows up', () => {
-    expect(presenceWindows([entry('w2'), entry('w3')], new Set(['w3']))).toEqual([{ windowId: 'w2' }]);
+    expect(presenceWindows([entry('w2'), entry('w3')], new Set(['w3']))).toEqual([{ windowId: 'w2', folder: null }]);
+  });
+  it('labels presence windows with a folder basename only', () => {
+    const windows = presenceWindows(
+      [
+        { ...entry('w2'), folders: ['C:\\work\\kiro-boss', 'C:\\work\\lib'] },
+        { ...entry('w3'), folders: ['/home/a/app/'] },
+        { ...entry('w4'), folders: ['C:\\'] },
+      ],
+      new Set(),
+    );
+    expect(windows).toEqual([
+      { windowId: 'w2', folder: 'kiro-boss' },
+      { windowId: 'w3', folder: 'app' },
+      { windowId: 'w4', folder: null },
+    ]);
+    for (const w of windows) expect(w.folder ?? '').not.toMatch(/[\\/]/);
   });
 });

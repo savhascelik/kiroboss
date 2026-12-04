@@ -1,5 +1,5 @@
 import type { DuelHud } from '@kiro-boss/game-engine';
-import { cssHex, DUEL_RULES, SPIRIT_PALETTE, type DuelResult } from '@kiro-boss/protocol';
+import { cssHex, DUEL_RULES, SPIRIT_PALETTE, WEAPON_NAMES, type DuelResult, type WeaponFamily } from '@kiro-boss/protocol';
 function div(cls: string, parent: HTMLElement, text?: string): HTMLDivElement {
   const node = document.createElement('div');
   node.className = cls;
@@ -9,6 +9,7 @@ function div(cls: string, parent: HTMLElement, text?: string): HTMLDivElement {
 }
 interface SideNodes {
   name: HTMLElement;
+  weapon: HTMLElement;
   fill: HTMLElement;
   pips: HTMLElement[];
 }
@@ -34,18 +35,19 @@ export class DuelHudView {
     const side = (cls: string): SideNodes => {
       const box = div(`duel-side ${cls}`, bar);
       const name = div('duel-name', box);
+      const weapon = div('duel-weapon', box);
       const line = div('duel-hp', box);
       const fill = div('duel-hp-fill', line);
       const pipRow = div('duel-pips', box);
       const pips = Array.from({ length: DUEL_RULES.maxCharge }, () => div('duel-pip', pipRow));
-      return { name, fill, pips };
+      return { name, weapon, fill, pips };
     };
     const you = side('duel-you');
     this.timer = div('duel-timer', bar);
     const them = side('duel-them');
     this.sides = [you, them];
     this.count = div('duel-count', this.root);
-    const hint = div('duel-hint', this.root, 'Click to move or strike · cut pumpkins to charge · Space releases frost · ');
+    const hint = div('duel-hint', this.root, 'Click to move or strike · cut pumpkins to charge · Space releases the peak attack · ');
     const leave = document.createElement('button');
     leave.type = 'button';
     leave.className = 'duel-leave';
@@ -58,13 +60,15 @@ export class DuelHudView {
     this.cardSub = div('duel-card-sub', this.card);
     div('duel-card-note', this.card, 'Duels never add Code.');
   }
-  open(hud: DuelHud): void {
+  open(hud: DuelHud, weapons: readonly [WeaponFamily, WeaponFamily]): void {
     this.root.hidden = false;
     this.card.hidden = true;
     // Left is always you, right the opponent, whichever side the server seated you on.
     const [mine, theirs] = this.sides;
     mine.name.textContent = 'You';
     theirs.name.textContent = hud.opponent.ghost ? hud.opponent.name : `@${hud.opponent.handle}`;
+    mine.weapon.textContent = WEAPON_NAMES[weapons[hud.you]];
+    theirs.weapon.textContent = WEAPON_NAMES[weapons[hud.you === 0 ? 1 : 0]];
     const paint = (nodes: SideNodes, color: number) => nodes.fill.style.setProperty('--side', cssHex(color));
     paint(mine, SPIRIT_PALETTE.pearl.trail);
     paint(theirs, SPIRIT_PALETTE[hud.opponent.color].rim);

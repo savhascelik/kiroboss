@@ -8,6 +8,8 @@ import { buildWebviewHtml, makeNonce } from './html.js';
  */
 export const VIEW_ID = 'kiroBoss.arena';
 const PANEL_TYPE = 'kiroBoss.fullArena';
+/** "View: Move Editor into New Window" (floating editor windows). */
+const MOVE_TO_WINDOW = 'workbench.action.moveEditorToNewWindow';
 export interface ArenaView {
   readonly id: number;
   readonly fullTab: boolean;
@@ -32,7 +34,12 @@ export class ArenaViews implements vscode.WebviewViewProvider, vscode.Disposable
     this.dist = vscode.Uri.joinPath(extensionUri, 'dist');
   }
   register(): vscode.Disposable {
-    return vscode.window.registerWebviewViewProvider(VIEW_ID, this, { webviewOptions: { retainContextWhenHidden: true } });
+    return vscode.Disposable.from(
+      vscode.window.registerWebviewViewProvider(VIEW_ID, this, { webviewOptions: { retainContextWhenHidden: true } }),
+      vscode.window.registerWebviewPanelSerializer(PANEL_TYPE, {
+        deserializeWebviewPanel: async (panel) => this.restore(panel),
+      }),
+    );
   }
   get views(): readonly ArenaView[] {
     return [...this.entries.values()];
@@ -53,9 +60,10 @@ export class ArenaViews implements vscode.WebviewViewProvider, vscode.Disposable
   get sideVisible(): boolean {
     return this.sideView?.visible ?? false;
   }
+  /** Opens the tab, or reveals it where it is (no column: a tab moved to its own window stays there). */
   openFullTab(): void {
     if (this.panel) {
-      this.panel.reveal(vscode.ViewColumn.Active);
+      this.panel.reveal(undefined, false);
       return;
     }
     const panel = vscode.window.createWebviewPanel(PANEL_TYPE, 'Kiro Boss Arena', vscode.ViewColumn.Active, {
@@ -63,9 +71,30 @@ export class ArenaViews implements vscode.WebviewViewProvider, vscode.Disposable
       retainContextWhenHidden: true,
       localResourceRoots: [this.dist],
     });
+    this.adopt(panel);
+  }
+  /** Opens the tab and moves it into its own window for a second screen, or explains how when that command is missing. */
+  async openInNewWindow(): Promise<void> {
+    this.openFullTab();
+    const commands = await vscode.commands.getCommands(true);
+    if (commands.includes(MOVE_TO_WINDOW)) {
+      await vscode.commands.executeCommand(MOVE_TO_WINDOW);
+      return;
+    }
+    void vscode.window.showInformationMessage('Drag the Kiro Boss Arena tab out of the window to place it on another screen.');
+  }
+  /** A tab restored after a restart (also in a floating window) gets the same wiring as a new one. */
+  private restore(panel: vscode.WebviewPanel): void {
+    if (this.panel) {
+      panel.dispose();
+      return;
+    }
+    this.adopt(panel);
+  }
+  private adopt(panel: vscode.WebviewPanel): void {
     this.panel = panel;
     panel.onDidDispose(() => {
-      this.panel = null;
+      if (this.panel === panel) this.panel = null;
     });
     this.attach(panel.webview, true, () => panel.visible, panel.onDidDispose);
   }

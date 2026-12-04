@@ -1,9 +1,10 @@
 import type { DuelHud } from '@kiro-boss/game-engine';
-import { cssHex, DUEL_RULES, SPIRIT_PALETTE, type DuelResult, type RoomMember } from '@kiro-boss/protocol';
+import { cssHex, DUEL_RULES, SPIRIT_PALETTE, WEAPON_NAMES, type DuelResult, type RoomMember, type WeaponFamily } from '@kiro-boss/protocol';
 import { button, el } from './dom.js';
 /** Duel overlay: two thin HP lines, the timer, charge pips, a result card and the invite card. */
 interface Side {
   name: HTMLElement;
+  weapon: HTMLElement;
   hp: HTMLElement;
   pips: HTMLElement[];
 }
@@ -19,10 +20,11 @@ export class DuelHudView {
     const side = (cls: string): Side => {
       const box = el('div', `duel-side ${cls}`, this.root);
       const name = el('div', 'duel-name', box);
+      const weapon = el('div', 'duel-weapon', box);
       const hp = el('div', 'duel-hp-fill', el('div', 'duel-hp', box));
       const pipRow = el('div', 'duel-pips', box);
       const pips = Array.from({ length: DUEL_RULES.maxCharge }, () => el('span', 'pip', pipRow));
-      return { name, hp, pips };
+      return { name, weapon, hp, pips };
     };
     this.sides = [side('duel-you'), side('duel-them')];
     this.timer = el('div', 'duel-timer', this.root);
@@ -36,7 +38,7 @@ export class DuelHudView {
     this.root.hidden = !on;
     if (!on) this.result.hidden = true;
   }
-  update(hud: DuelHud): void {
+  update(hud: DuelHud, weapons: readonly [WeaponFamily, WeaponFamily]): void {
     const me = hud.you;
     const them = me === 0 ? 1 : 0;
     const rows: Array<[Side, number, string, string]> = [
@@ -45,6 +47,7 @@ export class DuelHudView {
     ];
     for (const [side, index, name, color] of rows) {
       side.name.textContent = name;
+      side.weapon.textContent = WEAPON_NAMES[weapons[index]!];
       side.hp.style.transform = `scaleX(${Math.max(0, hud.hp[index]! / DUEL_RULES.maxHp).toFixed(3)})`;
       side.hp.style.setProperty('--swatch', color);
       side.pips.forEach((pip, i) => pip.classList.toggle('is-on', i < hud.charge[index]!));
@@ -65,7 +68,7 @@ export class DuelHudView {
   showInvite(from: RoomMember, onAnswer: (accept: boolean) => void): void {
     this.invite.replaceChildren();
     el('h2', 'card-title', this.invite, `@${from.handle} wants to duel`);
-    el('p', 'card-text', this.invite, 'One 60 s round on the field. Harvest pumpkins to charge frost.');
+    el('p', 'card-text', this.invite, 'One 60 s round on the field. Pick your weapon, then harvest pumpkins to charge its peak attack.');
     const row = el('div', 'card-actions', this.invite);
     const answer = (accept: boolean) => {
       this.invite.hidden = true;

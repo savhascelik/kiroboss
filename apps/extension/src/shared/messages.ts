@@ -28,6 +28,7 @@ import {
 export const MAX_EVENTS_PER_MESSAGE = 200;
 const MAX_TEXT = 4096;
 const MAX_WINDOWS = 64;
+const MAX_FOLDER = 64;
 
 export type SetupState =
   | { status: 'untrusted' }
@@ -45,6 +46,11 @@ export type OnlineState =
   | { status: 'online'; handle: string; peerId: string; color: OnlineColor }
   | { status: 'error'; reason: ArenaErrorReason | 'network' };
 
+/** Another open Kiro window. `folder` is a local-only basename label, never sent to the arena. */
+export interface WindowRef {
+  windowId: string;
+  folder?: string | null;
+}
 export interface InitState {
   version: string;
   budget: number;
@@ -53,8 +59,10 @@ export interface InitState {
   demo: boolean;
   setup: SetupState;
   online: OnlineState;
-  windows: Array<{ windowId: string }>;
+  windows: WindowRef[];
   fullTab: boolean;
+  /** `kiroBoss.whispers`: small words next to new pumpkins. */
+  whispers: boolean;
 }
 
 export type HostMessage =
@@ -64,11 +72,12 @@ export type HostMessage =
   | { type: 'model'; model: string | null }
   | { type: 'budget'; credits: number }
   | { type: 'setup'; setup: SetupState }
-  | { type: 'windows'; windows: Array<{ windowId: string }> }
+  | { type: 'windows'; windows: WindowRef[] }
   | { type: 'online'; online: OnlineState }
   /** Validated with isServerMessage. */
   | { type: 'arena'; message: ServerMessage }
-  | { type: 'sound'; muted: boolean };
+  | { type: 'sound'; muted: boolean }
+  | { type: 'whispers'; on: boolean };
 
 export type WebviewMessage =
   | { type: 'ready' }
@@ -89,8 +98,15 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length <=
 const isModel = (v: unknown) => v === null || (typeof v === 'string' && v.length <= 200);
 const isPaths = (v: unknown) => isArrayOf(v, 16, isText);
 const only = (m: Rec, ...keys: string[]) => hasExactKeys(m, ['type', ...keys]);
-const isWindowRef = (v: unknown): v is { windowId: string } =>
-  isRecord(v) && hasExactKeys(v, ['windowId']) && typeof v.windowId === 'string' && v.windowId.length > 0 && v.windowId.length <= 200;
+/** A folder basename: short, no path separators. */
+const isFolderLabel = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.length > 0 && v.length <= MAX_FOLDER && !/[\\/]/.test(v));
+const isWindowRef = (v: unknown): v is WindowRef =>
+  isRecord(v) &&
+  hasExactKeys(v, ['windowId'], ['folder']) &&
+  typeof v.windowId === 'string' &&
+  v.windowId.length > 0 &&
+  v.windowId.length <= 200 &&
+  isFolderLabel(v.folder);
 const isWindows = (v: unknown) => isArrayOf(v, MAX_WINDOWS, isWindowRef);
 
 export function isSetupState(value: unknown): value is SetupState {
@@ -133,7 +149,7 @@ export function isOnlineState(value: unknown): value is OnlineState {
 function isInitState(value: unknown): value is InitState {
   return (
     isRecord(value) &&
-    hasExactKeys(value, ['version', 'budget', 'model', 'muted', 'demo', 'setup', 'online', 'windows', 'fullTab']) &&
+    hasExactKeys(value, ['version', 'budget', 'model', 'muted', 'demo', 'setup', 'online', 'windows', 'fullTab', 'whispers']) &&
     isText(value.version) &&
     isNum(value.budget, 0.0001, 1e9) &&
     isModel(value.model) &&
@@ -142,7 +158,8 @@ function isInitState(value: unknown): value is InitState {
     isSetupState(value.setup) &&
     isOnlineState(value.online) &&
     isWindows(value.windows) &&
-    isBool(value.fullTab)
+    isBool(value.fullTab) &&
+    isBool(value.whispers)
   );
 }
 
@@ -168,6 +185,8 @@ export function isHostMessage(value: unknown): value is HostMessage {
       return only(m, 'message') && isServerMessage(m.message);
     case 'sound':
       return only(m, 'muted') && isBool(m.muted);
+    case 'whispers':
+      return only(m, 'on') && isBool(m.on);
     default:
       return false;
   }

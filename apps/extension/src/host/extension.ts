@@ -7,6 +7,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     c,
     vscode.commands.registerCommand('kiroBoss.openFullArena', () => c.views.openFullTab()),
+    vscode.commands.registerCommand('kiroBoss.openArenaWindow', () => c.views.openInNewWindow()),
     // Installing needs the setup card: it lists every path, and its button is the consent.
     vscode.commands.registerCommand('kiroBoss.installHook', async () => {
       c.setup.refresh();

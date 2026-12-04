@@ -1,5 +1,5 @@
 import { DEMO_MODELS } from '@kiro-boss/game-engine';
-import { DEFAULT_CREDIT_BUDGET, modelTier, modelWeight, strikeStyleForModel, type StrikeStyle } from '@kiro-boss/protocol';
+import { DEFAULT_CREDIT_BUDGET, modelTier, modelWeight, strikeStyleForModel, weaponForStyle, WEAPON_NAMES } from '@kiro-boss/protocol';
 export const CREDIT_TOOLTIP = 'Model-weighted estimate: hooks carry no billing data.';
 export interface ModelOption {
   tier: 'heavy' | 'balanced' | 'light' | 'auto';
@@ -13,12 +13,13 @@ export const MODEL_OPTIONS: readonly ModelOption[] = [
   { tier: 'light', label: 'Light', model: DEMO_MODELS[2]! },
   { tier: 'auto', label: 'Auto', model: DEMO_MODELS[3]! },
 ];
-export const STRIKE_NAMES: Record<StrikeStyle, string> = {
-  nova: 'Frost nova',
-  blade: 'Crescent blade',
-  swift: 'Twin cuts',
-  lance: 'Ice lance',
-};
+const WHISPER_KEY = 'kiro-boss.whispers';
+/** Whisper words: `?whispers=0|1` wins for this load, then the stored toggle, on by default. */
+export function startWhispers(params: URLSearchParams): boolean {
+  const fromUrl = params.get('whispers');
+  if (fromUrl === '0' || fromUrl === '1') return fromUrl === '1';
+  return localStorage.getItem(WHISPER_KEY) !== '0';
+}
 export function weightText(model: string | null): string {
   return `${modelWeight(model).toFixed(1)}x`;
 }
@@ -29,6 +30,7 @@ export function tierLabel(model: string | null): string {
 export interface PickerHandlers {
   onModel(model: string): void;
   onBudget(budget: number): void;
+  onWhispers(on: boolean): void;
 }
 /** Small popover above the dock: the active model tier and the session credit budget. */
 export class ModelPicker {
@@ -37,9 +39,11 @@ export class ModelPicker {
   private readonly budgetInput: HTMLInputElement;
   model: string;
   budget: number;
-  constructor(root: HTMLElement, initial: { model: string; budget: number }, private readonly handlers: PickerHandlers) {
+  whispers: boolean;
+  constructor(root: HTMLElement, initial: { model: string; budget: number; whispers: boolean }, private readonly handlers: PickerHandlers) {
     this.model = initial.model;
     this.budget = initial.budget;
+    this.whispers = initial.whispers;
     this.panel = document.createElement('div');
     this.panel.className = 'pop-panel model-panel';
     this.panel.hidden = true;
@@ -52,7 +56,7 @@ export class ModelPicker {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'model-row';
-      const style = STRIKE_NAMES[strikeStyleForModel(option.model)];
+      const style = WEAPON_NAMES[weaponForStyle(strikeStyleForModel(option.model))];
       row.innerHTML = `<span class="model-name">${option.label}</span><span class="model-style">${style}</span><span class="model-weight">${weightText(option.model)}</span>`;
       row.addEventListener('click', () => this.pick(option.model));
       this.panel.appendChild(row);
@@ -78,6 +82,23 @@ export class ModelPicker {
     unit.textContent = 'credits';
     budget.appendChild(unit);
     this.panel.appendChild(budget);
+    const words = document.createElement('button');
+    words.type = 'button';
+    words.className = 'model-row words-row';
+    words.innerHTML = '<span class="model-name">Words</span><span class="model-style">write, shell, web, test</span><span class="model-weight"></span>';
+    const wordsState = words.lastElementChild as HTMLElement;
+    const paintWords = () => {
+      words.setAttribute('aria-pressed', String(this.whispers));
+      wordsState.textContent = this.whispers ? 'On' : 'Off';
+    };
+    words.addEventListener('click', () => {
+      this.whispers = !this.whispers;
+      localStorage.setItem(WHISPER_KEY, this.whispers ? '1' : '0');
+      paintWords();
+      this.handlers.onWhispers(this.whispers);
+    });
+    paintWords();
+    this.panel.appendChild(words);
     const note = document.createElement('p');
     note.className = 'pop-note';
     note.textContent = `${CREDIT_TOOLTIP} Each prompt costs 1 and each tool call 0.2, times the model weight.`;

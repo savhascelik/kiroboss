@@ -117,6 +117,20 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 .duel-you { left: 16px; }
 .duel-them { right: 16px; text-align: right; }
 .duel-name { font-size: 11px; letter-spacing: 0.06em; color: var(--ink-soft); }
+.duel-weapon { margin-top: 2px; font-size: 10px; letter-spacing: 0.08em; color: var(--ink-faint); }
+/* Weapon choice and round summary (chrome) */
+.weapon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.weapon-btn[aria-pressed='true'] { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.round-card { cursor: pointer; }
+.round-lines { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; }
+.round-lines dt { color: var(--vscode-descriptionForeground); }
+.round-lines dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.replay-tag {
+  position: absolute; top: 48px; left: 50%; transform: translateX(-50%); padding: 2px 8px;
+  border: 0; background: none; font: inherit; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--ink-soft); cursor: pointer;
+}
+.replay-tag:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 .duel-hp { margin-top: 6px; height: 2px; background: var(--ink-faint); overflow: hidden; }
 .duel-hp-fill { height: 100%; background: var(--swatch, var(--frost)); transform-origin: left center; transition: transform 0.2s ease; }
 .duel-them .duel-hp-fill { transform-origin: right center; }

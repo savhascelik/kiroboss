@@ -1,16 +1,19 @@
 import { foeAt, GameEngine, OnlineAdapter, type World } from '@kiro-boss/game-engine';
 import { BossRenderer, SoundBoard } from '@kiro-boss/renderer';
-import type { HostMessage, OnlineState } from '../shared/messages.js';
+import type { HostMessage, OnlineState, WindowRef } from '../shared/messages.js';
 import { handleNotice } from './arena.js';
 import { DemoField } from './demo.js';
 import { Dock } from './dock.js';
 import { DuelControl } from './duel-control.js';
 import { DuelHudView } from './duel-hud.js';
-import { onHostMessage, send } from './host-link.js';
+import { FrameLoop, startProfile } from './frame-loop.js';
+import { lastWeapon, onHostMessage, rememberWeapon, send } from './host-link.js';
 import { Hud } from './hud.js';
 import { OnlinePanel } from './online-panel.js';
+import { RoundShow } from './round-show.js';
 import { SetupCard } from './setup-card.js';
 import { StatsReporter } from './stats.js';
+import { WeaponPick } from './weapon-pick.js';
 import './style.css';
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = $('scene') as HTMLCanvasElement;
@@ -20,9 +23,10 @@ const live = new GameEngine(1031);
 const adapter = new OnlineAdapter(live);
 const demo = new DemoField(2026);
 const sound = new SoundBoard();
+const profile = startProfile(fullTab);
 let renderer: BossRenderer;
 try {
-  renderer = new BossRenderer(canvas, { quality: fullTab ? 'high' : 'low', maxPixelRatio: fullTab ? 2 : 1.5 }, sound);
+  renderer = new BossRenderer(canvas, { quality: fullTab ? 'high' : 'low', maxPixelRatio: profile.maxPixelRatio, bloom: profile.bloom }, sound);
 } catch {
   $('stage').classList.add('no-webgl');
   $('stage').textContent = 'Kiro Boss needs WebGL.';
@@ -31,17 +35,19 @@ try {
 let demoOn = false;
 let muted = true;
 let online: OnlineState = { status: 'off' };
-const windows = new Set<string>();
+/** Other windows on the field, with their local-only folder label. */
+const windows = new Map<string, string | null>();
 const hud = new Hud($('hud'));
 const overlay = $('overlay');
 const setupCard = new SetupCard(overlay, {
   onInstall: () => send({ type: 'install' }),
   onUpdate: () => send({ type: 'update' }),
 });
+const pick = new WeaponPick(overlay, lastWeapon(), rememberWeapon);
 const panel = new OnlinePanel(overlay, {
   onSignIn: (handle, color) => send({ type: 'signIn', handle, color }),
   onSignOut: () => send({ type: 'signOut' }),
-  onDuel: (to) => send({ type: 'arenaSend', message: { t: 'duel.request', to } }),
+  onDuel: (to) => requestDuel(to),
   onGhost: () => startGhost(),
   onBoard: () => send({ type: 'arenaSend', message: { t: 'board.get' } }),
   onRemoveHook: () => send({ type: 'remove' }),
@@ -49,6 +55,8 @@ const panel = new OnlinePanel(overlay, {
 });
 const duelView = new DuelHudView($('duel'), overlay, () => duels.leave());
 const duels = new DuelControl(duelView, sound);
+const roundShow = new RoundShow($('stage'), overlay);
+let roundWorld: World | null = null;
 const stats = new StatsReporter(live);
 function setMuted(next: boolean): void {
   muted = next;
@@ -61,10 +69,21 @@ function setDemo(next: boolean): void {
   hud.demo = next;
   dock.setDemo(next, demo.tierId);
 }
+/** Every duel starts with the weapon choice; on the field the active model keeps choosing. */
 function startGhost(): void {
   if (duels.active) return;
-  if (online.status === 'online') send({ type: 'arenaSend', message: { t: 'duel.bot' } });
-  else duels.startGhost((Date.now() & 0x7fffffff) >>> 0);
+  pick.show('Duel the Ghost', (weapon) => {
+    if (duels.active) return;
+    if (online.status === 'online') send({ type: 'arenaSend', message: { t: 'duel.bot', weapon } });
+    else duels.startGhost((Date.now() & 0x7fffffff) >>> 0, weapon);
+  });
+}
+function requestDuel(to: string): void {
+  if (duels.active) return;
+  pick.show('Choose your weapon', (weapon) => {
+    send({ type: 'arenaSend', message: { t: 'duel.request', to, weapon } });
+    panel.setNote('Duel request sent.');
+  });
 }
 const dock = new Dock($('dock'), fullTab, {
   onNova: () => shownEngine().command({ type: 'nova' }),
@@ -82,13 +101,20 @@ const dock = new Dock($('dock'), fullTab, {
   onFullTab: () => send({ type: 'openFullTab' }),
 });
 const shownEngine = (): GameEngine => (demoOn ? demo.engine : live);
-const shownWorld = (): World => duels.active?.world ?? shownEngine().world;
-function setWindows(next: ReadonlyArray<{ windowId: string }>): void {
-  const ids = new Set(next.map((w) => w.windowId));
-  for (const id of windows) if (!ids.has(id)) live.peer({ type: 'windowLeave', windowId: id });
-  for (const id of ids) if (!windows.has(id)) live.peer({ type: 'windowJoin', windowId: id });
-  windows.clear();
-  for (const id of ids) windows.add(id);
+const shownWorld = (): World => duels.world ?? roundWorld ?? shownEngine().world;
+/** Joins new windows and re-joins one whose folder label changed. */
+function setWindows(next: readonly WindowRef[]): void {
+  const want = new Map(next.map((w) => [w.windowId, w.folder ?? null] as const));
+  for (const [id, folder] of windows) {
+    if (want.get(id) === folder) continue;
+    live.peer({ type: 'windowLeave', windowId: id });
+    windows.delete(id);
+  }
+  for (const [id, folder] of want) {
+    if (windows.has(id)) continue;
+    live.peer({ type: 'windowJoin', windowId: id, folder });
+    windows.set(id, folder);
+  }
 }
 function setOnline(next: OnlineState): void {
   online = next;
@@ -111,6 +137,7 @@ function receive(message: HostMessage): void {
       panel.setSetup(s.setup);
       setOnline(s.online);
       setWindows(s.windows);
+      renderer.setWhispers(s.whispers);
       return;
     }
     case 'events':
@@ -138,19 +165,22 @@ function receive(message: HostMessage): void {
       return;
     case 'arena': {
       const notice = adapter.receive(message.message);
-      if (notice) handleNotice(notice, { panel, duels, duelView, sound });
+      if (notice) handleNotice(notice, { panel, duels, duelView, sound, pick });
       return;
     }
     case 'sound':
       setMuted(message.muted);
+      return;
+    case 'whispers':
+      renderer.setWhispers(message.on);
       return;
   }
 }
 onHostMessage(receive);
 canvas.addEventListener('pointerdown', (e) => {
   if (!muted && sound.enabled) sound.enable();
-  const duel = duels.active;
-  if (duel) {
+  if (roundShow.replaying) return roundShow.skip();
+  if (duels.active) {
     const point = renderer.pick(e.clientX, e.clientY);
     if (point) duels.input({ kind: 'aim', x: point.x, z: point.z });
     return;
@@ -158,11 +188,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!demoOn && online.status === 'online') {
     const heroId = renderer.pickHero(e.clientX, e.clientY);
     const peer = heroId === null ? null : live.world.heroes.find((h) => h.id === heroId)?.peerId;
-    if (peer) {
-      send({ type: 'arenaSend', message: { t: 'duel.request', to: peer } });
-      panel.setNote('Duel request sent.');
-      return;
-    }
+    if (peer) return requestDuel(peer);
   }
   const point = renderer.pick(e.clientX, e.clientY);
   if (!point) return;
@@ -172,12 +198,11 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (duels.active) return;
   const point = renderer.pick(e.clientX, e.clientY);
-  const world = shownWorld();
-  canvas.classList.toggle('over-foe', point ? foeAt(world, point.x, point.z) !== null : false);
+  canvas.classList.toggle('over-foe', point ? foeAt(shownWorld(), point.x, point.z) !== null : false);
   canvas.classList.toggle('mode-seed', dock.pointerMode === 'seed');
 });
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.target instanceof HTMLInputElement) return;
+  if (e.code !== 'Space' || e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
   e.preventDefault();
   if (duels.active) duels.input({ kind: 'frost' });
   else shownEngine().command({ type: 'nova' });
@@ -185,23 +210,25 @@ window.addEventListener('keydown', (e) => {
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 const warmup = Math.min(120, Number(params.get('t') ?? 0) || 0);
 if (warmup > 0) demo.warmup(warmup);
-let last = performance.now();
-function frame(now: number): void {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  live.advance(dt);
-  if (demoOn) demo.update(dt);
-  duels.update(dt);
-  const world = shownWorld();
-  renderer.render(world, dt);
-  hud.hidden = duels.active !== null;
-  hud.update(world, dt);
-  dock.update(world);
-  if (online.status === 'online') {
-    for (const message of adapter.flush(Date.now())) send({ type: 'arenaSend', message });
-  }
-  stats.update(now);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+new FrameLoop(renderer, fullTab, {
+  // The shown local sim follows the camera's slow motion; hidden sims and server duels run on real time.
+  step(dt, scale) {
+    const fieldShown = !duels.active && !roundShow.replaying;
+    live.advance(fieldShown && !demoOn ? dt * scale : dt);
+    if (demoOn) demo.update(fieldShown ? dt * scale : dt);
+    duels.update(dt, scale);
+    roundWorld = roundShow.update(shownEngine(), dt, scale, document.visibilityState === 'visible' && !duels.active);
+    if (online.status === 'online') {
+      for (const message of adapter.flush(Date.now())) send({ type: 'arenaSend', message });
+    }
+    stats.update(performance.now());
+  },
+  draw(dt) {
+    const field = shownEngine().world;
+    renderer.render(shownWorld(), dt);
+    hud.hidden = duels.active !== null;
+    hud.update(duels.world ?? field, dt);
+    dock.update(field);
+  },
+}).start();
 send({ type: 'ready' });
