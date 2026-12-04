@@ -58,6 +58,7 @@ export function createWorld(seed: number): World {
     combat: { stolen: 0, recovered: 0, perfectDodges: 0, hitsTaken: 0 },
     field: createField(seed),
     essence: 0,
+    crew: { overflow: [], seen: {} },
     stats: {
       code: 0,
       pendingCode: 0,

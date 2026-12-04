@@ -3,7 +3,8 @@ import { resetCalm } from './field/field-life.js';
 import { GRAVES } from './field/field-tuning.js';
 import { crumbleGraves, raiseGraves } from './field/graves.js';
 import { range } from './rng.js';
-import { ensureHero, markSessionActive, markSessionStopped } from './sessions.js';
+import { noteSeen } from './crew.js';
+import { ensureHero, expireIdleSessions, markSessionActive, markSessionStopped } from './sessions.js';
 import { recordMoment } from './show/round.js';
 import { emitHeadline, emitWhisper, fieldNow } from './show/words.js';
 import { hasLivingBoss, spawnFoe } from './spawn.js';
@@ -124,6 +125,8 @@ function markCommit(world: World, at: Vec2): void {
 
 /** Feeds one stream event into the world. Unknown or irrelevant events change nothing. */
 export function applyEvent(world: World, event: KiroEvent): void {
+  noteSeen(world, event);
+  expireIdleSessions(world, event.at);
   applyTrigger(world, event);
   // Counted after the trigger, so the credits of the event that opens a round belong to that round.
   if (event.credits !== undefined && isScored(event)) world.stats.creditsUsed += event.credits;

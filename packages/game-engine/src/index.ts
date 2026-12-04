@@ -12,6 +12,7 @@ export { ESSENCE, MIDNIGHT } from './field/field-tuning.js';
 export { gradePoints, roundGrade, type GradeInput } from './show/grade.js';
 export { makeFoe, newHeroCombat, type FoeFields } from './actor-factory.js';
 export { applyPeer, drainRoomHits, heroByPeer, type PeerInput } from './peers.js';
+export { CREW_VISIBLE, crewOverflow, IDLE_LEAVE_MS, IDLE_LEAVE_SECONDS } from './crew.js';
 export { DemoStream, DEMO_MODELS, type DemoStreamOptions } from './demo/demo-stream.js';
 export { DuelSim, type DuelSimOptions } from './duel/sim.js';
 export { createGhostDuel, createRemoteDuel, type DuelHud, type DuelSession } from './duel/session.js';

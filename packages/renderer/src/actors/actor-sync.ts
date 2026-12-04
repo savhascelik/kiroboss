@@ -2,6 +2,7 @@ import { leadHero, type Foe, type Hero, type World } from '@kiro-boss/game-engin
 import { comboStep, techniqueForCategory } from '@kiro-boss/protocol';
 import type * as THREE from 'three';
 import type { ActorContext, FoeActor } from './assets.js';
+import { CrewCount } from './crew-count.js';
 import { CrowView } from './crow-view.js';
 import { FoeView } from './foe-view.js';
 import { GraveView } from './grave-view.js';
@@ -37,7 +38,10 @@ function foeView(ctx: ActorContext, foe: Foe): FoeActor {
 export class ActorSync {
   private readonly heroes = new Map<number, HeroView>();
   private readonly foes = new Map<number, FoeActor>();
-  constructor(private readonly ctx: ActorContext) {}
+  private readonly crewCount: CrewCount;
+  constructor(private readonly ctx: ActorContext) {
+    this.crewCount = new CrewCount(ctx.scene);
+  }
   heroLook(id: number): { blade: number; rim: number } | null {
     const view = this.heroes.get(id);
     return view ? { blade: view.look.blade, rim: view.look.rim } : null;
@@ -55,6 +59,7 @@ export class ActorSync {
     for (const view of this.foes.values()) view.dispose();
     this.heroes.clear();
     this.foes.clear();
+    this.crewCount.dispose();
   }
   sync(world: World, dt: number, now: number, camera: THREE.Camera): void {
     const seenHeroes = new Set<number>();
@@ -74,6 +79,7 @@ export class ActorSync {
       }
     }
     const lead = leadHero(world);
+    this.crewCount.update(world, camera, lead ? (this.heroLook(lead.id)?.rim ?? null) : null);
     const seenFoes = new Set<number>();
     for (const foe of world.foes) {
       seenFoes.add(foe.id);

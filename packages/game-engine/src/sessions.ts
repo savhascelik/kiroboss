@@ -1,6 +1,7 @@
 import { folderLabel, sessionRoleFor, spiritForSession, strikeStyleForModel, type KiroEvent } from '@kiro-boss/protocol';
 import { newHeroCombat } from './actor-factory.js';
 import { endCombat } from './attacks/theft.js';
+import { crewFull, holdCrew, isHeldCrew, releaseCrew, staleSessions } from './crew.js';
 import { range } from './rng.js';
 import { finishRound, startRound } from './show/round.js';
 import { restyle } from './show/words.js';
@@ -14,15 +15,21 @@ export function findHero(world: World, sessionId: string): Hero | undefined {
 /** Returns the hero for the event's session, creating it on first sight. */
 export function ensureHero(world: World, event: KiroEvent): Hero {
   const existing = findHero(world, event.sessionId);
+  const hasMain = world.heroes.some((h) => h.role === 'main');
+  const role = existing?.role ?? (isHeldCrew(world, event.sessionId) ? 'crew' : sessionRoleFor(event, hasMain));
+  const lead = leadHero(world);
+  // Past the visible cap a Crew session works through the lead hero and only adds to "+N Crew".
+  if (role === 'crew' && lead && (!existing || existing.action === 'leave') && crewFull(world)) {
+    holdCrew(world, event.sessionId);
+    return lead;
+  }
+  releaseCrew(world, event.sessionId);
   if (existing) {
     if (existing.action === 'leave') existing.action = 'idle';
     if (event.model) restyle(world, existing, strikeStyleForModel(event.model));
     if (existing.role !== 'main' && existing.peerId === null && existing.folder === null) existing.folder = folderLabel(event.cwd);
     return existing;
   }
-  const hasMain = world.heroes.some((h) => h.role === 'main');
-  const role = sessionRoleFor(event, hasMain);
-  const lead = leadHero(world);
   const angle = range(world.rng, 0, Math.PI * 2);
   const pos = lead
     ? { x: lead.pos.x + Math.sin(angle) * 3, z: lead.pos.z + Math.cos(angle) * 3 }
@@ -68,7 +75,26 @@ export function markSessionActive(world: World, sessionId: string): void {
   }
 }
 
+/**
+ * Non-main sessions silent past the idle limit leave quietly; a held Crew session just stops
+ * counting. A session that was still marked active stops, so a silent one never keeps the show running.
+ */
+export function expireIdleSessions(world: World, at: number | null): void {
+  for (const sessionId of staleSessions(world, at)) {
+    delete world.crew.seen[sessionId];
+    const hero = findHero(world, sessionId);
+    if (hero && hero.role !== 'crew' && hero.action !== 'leave') {
+      hero.action = 'leave';
+      hero.actionT = 0;
+      hero.targetId = null;
+      emit(world, { type: 'heroLeave', heroId: hero.id });
+    }
+    markSessionStopped(world, sessionId);
+  }
+}
+
 export function markSessionStopped(world: World, sessionId: string): void {
+  releaseCrew(world, sessionId);
   world.activeSessions = world.activeSessions.filter((id) => id !== sessionId);
   const hero = findHero(world, sessionId);
   if (hero && hero.role === 'crew') {

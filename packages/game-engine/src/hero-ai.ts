@@ -9,6 +9,8 @@ import { angleTo, distance, emit, leadHero } from './world.js';
 
 /** Score bonus that sends heroes after a foe holding stolen Code first. */
 const THIEF_BONUS = 6;
+/** Spreads ring slots evenly however many spirits there are. */
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 function pickTarget(world: World, hero: Hero): Foe | null {
   let best: Foe | null = null;
@@ -45,12 +47,20 @@ function idle(world: World, hero: Hero, dt: number): void {
     return;
   }
   hero.action = 'idle';
-  if (lead && lead !== hero && distance(hero.pos, lead.pos) > 6) {
-    const a = angleTo(hero.pos, lead.pos);
-    hero.action = 'run';
-    hero.facing = turnToward(hero.facing, a, dt * 8);
-    steer(hero, Math.sin(a), Math.cos(a), HERO.runSpeed, dt);
-    return;
+  if (lead && lead !== hero) {
+    // Each spirit keeps its own place on a loose ring around the lead hero, so many of them read apart.
+    const slot = hero.id * GOLDEN_ANGLE + world.march;
+    const ring = HERO.ringRadius + (hero.id % 3) * HERO.ringStep;
+    const goal = { x: lead.pos.x + Math.sin(slot) * ring, z: lead.pos.z + Math.cos(slot) * ring };
+    const gap = distance(hero.pos, goal);
+    if (gap > 1.2) {
+      const a = angleTo(hero.pos, goal);
+      const speed = Math.max(HERO.wanderSpeed, HERO.runSpeed * Math.min(1, gap / 4));
+      if (speed > HERO.wanderSpeed * 1.5) hero.action = 'run';
+      hero.facing = turnToward(hero.facing, a, dt * 8);
+      steer(hero, Math.sin(a), Math.cos(a), speed, dt);
+      return;
+    }
   }
   const drift = world.march + Math.sin(world.time * 0.4 + hero.id) * 0.8;
   hero.facing = turnToward(hero.facing, drift, dt * 2);
@@ -106,12 +116,19 @@ function chase(world: World, hero: Hero, target: Foe, dt: number): void {
   steer(hero, Math.sin(aim), Math.cos(aim), HERO.runSpeed * slow, dt);
 }
 
+/**
+ * Pushes a hero out of others' space. Spirits without a target keep a wide berth so a crowd reads
+ * apart; a hero fighting keeps the tight radius, so melee approaches are not pushed back.
+ */
 function separate(world: World, hero: Hero, dt: number): void {
+  const fighting = hero.targetId !== null;
+  const radius = fighting ? HERO.combatSeparation : HERO.separation;
+  const rate = fighting ? 4 : HERO.separationRate;
   for (const other of world.heroes) {
     if (other === hero) continue;
     const d = distance(hero.pos, other.pos);
-    if (d > 0.001 && d < HERO.separation) {
-      const push = ((HERO.separation - d) / d) * dt * 4;
+    if (d > 0.001 && d < radius) {
+      const push = ((radius - d) / d) * dt * rate;
       hero.pos.x += (hero.pos.x - other.pos.x) * push;
       hero.pos.z += (hero.pos.z - other.pos.z) * push;
     }

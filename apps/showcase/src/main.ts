@@ -5,6 +5,7 @@ import { Dock, type DockPanel } from './dock.js';
 import { DuelController } from './duel-ui.js';
 import { FrameLoop } from './frame-loop.js';
 import { Hud } from './hud.js';
+import { installLinks } from './install-link.js';
 import { MODEL_OPTIONS, ModelPicker, startWhispers } from './model-picker.js';
 import { OnlineMode } from './online/online-mode.js';
 import { PeerSim } from './peer-sim.js';
@@ -75,6 +76,7 @@ online = new OnlineMode({
   ghostSeed: () => duelSeed++,
   simHandle: (peerId) => peers?.handleOf(peerId) ?? null,
 });
+installLinks(stage, online.panel.panel);
 const panels: Record<DockPanel, { toggle(open?: boolean): boolean }> = { online: online.panel, model: picker };
 const dock = new Dock(dockRoot, {
   onMode: (mode) => canvas.classList.toggle('mode-seed', mode === 'seed'),

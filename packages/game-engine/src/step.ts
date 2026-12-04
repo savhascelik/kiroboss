@@ -1,6 +1,7 @@
 import { stepField } from './field/field-life.js';
 import { resolveOverlaps, stepFoe } from './foes.js';
 import { stepHero } from './hero-ai.js';
+import { expireIdleSessions } from './sessions.js';
 import { stepOrbs } from './orbs.js';
 import { refreshRound } from './show/round.js';
 import type { Foe, World } from './types.js';
@@ -44,6 +45,8 @@ export function stepWorld(world: World, dt: number): void {
     return;
   }
   world.time += sdt;
+  // Once a second of world ticks: sessions silent past the limit on simulated time leave quietly.
+  if (world.tick % 60 === 0) expireIdleSessions(world, null);
 
   for (const hero of world.heroes) stepHero(world, hero, sdt);
   world.heroes = world.heroes.filter((h) => !(h.action === 'leave' && h.presence <= 0));

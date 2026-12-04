@@ -6,6 +6,8 @@ Status: 1.0.0. The extension, the hook recorder, the browser showcase and the on
 
 ## Install the extension
 
+Kiro Boss is published on Open VSX: [open-vsx.org/extension/savhascelik/kiro-boss](https://open-vsx.org/extension/savhascelik/kiro-boss). Install it from the Extensions view in Kiro IDE, or build the VSIX yourself:
+
 ```sh
 pnpm install
 pnpm package      # builds everything, then writes kiro-boss-1.0.0.vsix at the repo root
@@ -17,7 +19,7 @@ In Kiro IDE run **Extensions: Install from VSIX...** and pick `kiro-boss-1.0.0.v
 
 - Open the **Kiro Boss** view in the Activity Bar. **Kiro Boss: Open Full Arena Tab** opens the same arena in a full-size editor tab. **Kiro Boss: Open Arena in New Window** moves that tab into its own window for a second screen (where the editor offers floating windows; otherwise drag the tab out). Opening the tab again reveals it where it is.
 - In a trusted window the setup card lists every path the hook install writes: `~/.kiro/hooks/kiro-boss.json` and `~/.kiro/kiro-boss/recorder.mjs`. Pressing **Install** is the consent; nothing is written before it. **Kiro Boss: Remove Hook** deletes exactly those two files and keeps the data folder `~/.kiro/kiro-boss/`.
-- The recorder appends hook events to `~/.kiro/kiro-boss/stream/`. Every other open Kiro window registers itself in `~/.kiro/kiro-boss/windows/`, so windows see each other at once. CLI sessions and Crew subagents join as their own characters. Each of them gets its own stable spirit color from its session id (never your pearl white) and a plain label with its workspace folder name under the spirit. The label stays on your machine.
+- The recorder appends hook events to `~/.kiro/kiro-boss/stream/`. Every other open Kiro window registers itself in `~/.kiro/kiro-boss/windows/`, so windows see each other at once. CLI sessions and Crew subagents join as their own characters. Each of them gets its own stable spirit color from its session id (never your pearl white) and a plain label with its workspace folder name under the spirit. The label stays on your machine. At most 3 Crew spirits show at once; further Crew sessions still count and appear as a quiet "+N Crew" note beside your hero. Any session other than this window's own that sends no event for 3 minutes leaves quietly and returns with its next event.
 - The hero's weapon follows the active model, read live from `kiroAgent.modelSelection` (fallback `kiroAgent.agentModelSelection`; CLI sessions use `chat.defaultModel` in `~/.kiro/settings/cli.json`). A model change plays a short weapon transformation.
 
   | Model | Weapon |

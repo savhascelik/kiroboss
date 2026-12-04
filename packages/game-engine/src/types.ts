@@ -155,4 +155,13 @@ export interface World {
   field: FieldState;
   /** Lifetime field essence harvested; never Code. */
   essence: number;
+  crew: CrewState;
+}
+
+/** Crew cap and idle leave bookkeeping, on event and simulated time only. */
+export interface CrewState {
+  /** Crew sessions past the visible cap, oldest first: no spirit of their own. */
+  overflow: string[];
+  /** Last event of each session: event time `at` (ms) and world time (s). */
+  seen: Record<string, { at: number; time: number }>;
 }

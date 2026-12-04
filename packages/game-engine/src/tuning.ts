@@ -51,7 +51,14 @@ export const HERO = {
   dashMinDistance: 5.5,
   staggerTime: 0.55,
   wanderSpeed: 1.4,
-  separation: 1.3,
+  /** Heroes without a target closer than this push apart, at `separationRate` per second. */
+  separation: 2.1,
+  separationRate: 5,
+  /** The tighter radius while a hero fights. */
+  combatSeparation: 1.3,
+  /** Idle spirits hold a slot on rings this far from the lead hero (inner ring, then each step out). */
+  ringRadius: 3.2,
+  ringStep: 1.3,
 };
 
 /** Which foe a tool category grows, and how many. */
