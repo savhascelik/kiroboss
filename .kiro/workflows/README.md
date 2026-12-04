@@ -2,10 +2,14 @@
 
 Workflow definitions for this repository live here as `<name>.workflow.json`.
 
-Planned for phase 2, run as parallel, independently verifiable tracks once the visual core is approved:
+## `phase-2.workflow.json`
 
-- `hook-core`: recorder, installer/remover, stream tail, tested against a temp home directory.
-- `extension`: webview host, consent card, validated messaging, staged `kiro-boss-1.0.0.vsix`.
-- `arena`: leaderboard and online field relay for boss.flownie.com, plus the extension-host client.
+Builds Kiro Boss 1.0.0 on top of the visual core:
 
-Each track ends with `pnpm verify` passing on a clean tree.
+1. `contracts`: shared types, guards and stubs every track builds against (`packages/protocol`, the `DuelSim`, the extension messages).
+2. `tracks` (parallel, each in its own git worktree under `.worktrees/`): `hook` (`packages/hook-core`), `arena` (`apps/arena-server`), `game` (engine, renderer, showcase) and `extension` (`apps/extension`).
+3. `integrate`: rebase and fast-forward the tracks onto `phase2/integration` and fix the seams.
+4. `package`: icons, VSIX staging (`pnpm package`), specs, READMEs and notices.
+5. `review` (one pass), `fix`, and `merge` to `main`.
+
+Every step ends with `pnpm verify` passing and its work committed. Tests never write to the real `~/.kiro/`; hook-core tests use a temp home.

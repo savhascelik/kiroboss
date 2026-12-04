@@ -16,11 +16,11 @@ inclusion: always
 - `packages/protocol` has no dependencies. It defines stream events, type guards and classification (tool category, session role, strike style).
 - `packages/game-engine` depends only on `protocol`. Pure, deterministic simulation: seeded RNG, fixed 60 Hz step, no DOM, no time source of its own. The same event stream always produces the same world.
 - `packages/renderer` depends on `game-engine` types and `three`. It only reads world snapshots and draws them. It owns no game rules. Purely cosmetic randomness is derived from entity ids by hashing.
-- `packages/hook-core` (phase 2): recorder, hook installer and remover, stream tail. Node only, no `vscode` import.
-- `apps/extension` (phase 2): the only place that imports `vscode`. Network and WebSocket clients live in the extension host, never in the webview.
-- `apps/arena-server` (phase 2): leaderboard and online field relay for boss.flownie.com.
+- `packages/hook-core`: recorder, git worker, hook installer and remover, stream tail, window registry. Node only, no `vscode` import.
+- `apps/extension`: the only place that imports `vscode`. Network and WebSocket clients live in the extension host, never in the webview.
+- `apps/arena-server`: online field, duels and leaderboard for boss.flownie.com; serves the built showcase.
 
-## Hook contract (phase 2, non-negotiable)
+## Hook contract (non-negotiable)
 
 - Triggers: `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Stop`. Never `PreToolUse` for effects.
 - The recorder prints nothing, always exits 0, reads STDIN with a 3 s timeout, stays under 250 ms, appends one JSON line, never stores `tool_input` or `tool_response`, and redacts prompts.

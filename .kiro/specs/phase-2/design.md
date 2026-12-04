@@ -1,6 +1,6 @@
 # Design: phase 2 (hook, online arena, extension)
 
-This file records the decisions taken for the points phase 2 left open, and the shared contract every track builds against. The contract code lives in `packages/protocol` (fully implemented and tested), with exported signatures in the owning packages.
+This file records the decisions taken for the four points phase 2 left open (duel rules, the git contribution inside the 250 ms hook budget, online-field authority, the Duel Champion Ghost), the further decisions the tracks depended on, and the shared contract every track built against. The contract code lives in `packages/protocol`, with exported signatures in the owning packages. Everything below describes the shipped 1.0.0 code.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ Kiro hooks ─> recorder.mjs ─> ~/.kiro/kiro-boss/stream/*.jsonl
 - The worker sets its own 10 s budget and a 5 s timeout per git call, runs git with `GIT_OPTIONAL_LOCKS=0` (never takes the index lock), holds a per-repo lock file (`open(..., 'wx')`, skip when present), never stages, never writes the index, never stores content.
 - State per repo: `~/.kiro/kiro-boss/git/<sha1(toplevel)>.json` = `{ head, dirty }`.
   1. `git rev-parse --show-toplevel`, `git rev-parse HEAD` (empty repo: `head: null`).
-  2. `dirtyNow` = insertions + deletions of `git diff HEAD --shortstat`.
+  2. `dirtyNow` = insertions + deletions of `git diff HEAD --shortstat` (against the empty tree in a repo without commits), plus the line count of untracked, not ignored text files (`git ls-files --others --exclude-standard`, a bounded number of files, stopped at the worker deadline). The worker counts newlines in memory and skips binary files; no content is kept or written.
   3. No prior state: save the baseline, emit nothing. Old history can never be farmed.
   4. `prev.head` is an ancestor of HEAD and differs: `commits = git rev-list --count prev..HEAD`, `committedLines` from `git diff --shortstat prev HEAD`.
   5. `lines = max(0, committedLines + dirtyNow - prev.dirty)`, capped at 4000; `commits` capped at 20.
@@ -66,7 +66,7 @@ Kiro hooks ─> recorder.mjs ─> ~/.kiro/kiro-boss/stream/*.jsonl
 
 - **Model-weighted estimated credits.** `credits = CREDIT_COST[trigger] x modelWeight(model)`: `UserPromptSubmit` 1.0, `PostToolUse` 0.2, everything else 0. Tiers by id pattern: heavy `/(opus|ultra|large|\bpro\b)/` 2.2, balanced `/(sonnet|medium|standard)/` 1.0, light `/(haiku|mini|flash|small|lite|nano)/` 0.4, `auto` 1.0, unknown 1.0. Default budget 100 (`kiroBoss.creditBudget`). Hooks carry no billing data; the UI says these are estimates.
 - **Active model.** The host reads `kiroAgent.modelSelection`, falling back to `kiroAgent.agentModelSelection`, live through `onDidChangeConfiguration`; CLI sessions use `chat.defaultModel` from `~/.kiro/settings/cli.json`. Demo mode and the showcase keep a manual picker.
-- **Origin tagging.** The host tags each stream event before the webview sees it: `cwd` inside this window's folders is `origin:'self'`, scored; inside another registered window's folders is `origin:'other'`, unscored; neither is a CLI session, scored only in the eldest live window. With no folder open, everything is self.
+- **Origin tagging.** The host tags each stream event before the webview sees it: `cwd` inside this window's folders is `origin:'self'`, scored; inside another registered window's folders is `origin:'other'`, unscored; neither is a CLI session, scored only in the eldest live window. With no folder open, everything not claimed by another registered window is self. The rule lives in `classifyOrigin` (`packages/hook-core`), and the host only applies it.
 - **Identity.** Ed25519. The extension keeps a PKCS8 PEM in secret storage; the showcase keeps a non-extractable WebCrypto key in IndexedDB. The first claim binds a handle to a key; a different key later gets `handle-taken`. Network is off by default; Sign-In is one inline handle field, a color swatch and a button.
 - **Score totals.** Cumulative since install, kept by the host, submitted at most every 10 s as `score.submit { points, credits }`. The server accepts only non-decreasing totals, at most +20000 points and +2000 credits per submit, efficiency at most 50000, and ranks a handle from 10 credits. Player clicks and toys never add Code.
 
@@ -112,3 +112,20 @@ Kiro hooks ─> recorder.mjs ─> ~/.kiro/kiro-boss/stream/*.jsonl
 - No code, prompt or file path goes over the network; both sides reject such keys anywhere in a message.
 - The webview runs under the strict zero-remote CSP in `.kiro/steering/tech.md`; the WebSocket lives in the extension host.
 - The server validates every frame, rate-limits per socket, per member and per IP, and authenticates handles with Ed25519 signatures over a server nonce.
+
+## Credit table
+
+| Trigger | Base cost | Heavy (2.2x) | Balanced or Auto (1.0x) | Light (0.4x) |
+| --- | --- | --- | --- | --- |
+| `UserPromptSubmit` | 1.0 | 2.2 | 1.0 | 0.4 |
+| `PostToolUse` | 0.2 | 0.44 | 0.2 | 0.08 |
+| `SessionStart`, `Stop`, `GitContribution` | 0 | 0 | 0 | 0 |
+
+These are model-weighted estimates. The HUD tooltip, the `kiroBoss.creditBudget` setting description and both READMEs say so.
+
+## Packaging
+
+- `pnpm package` runs `pnpm build` and then `apps/extension/scripts/package-vsix.mjs`.
+- The script stages only shipped files into `apps/extension/dist/vsix-stage/`: `dist/extension.cjs`, `dist/webview.js`, `dist/webview.css`, `dist/recorder.mjs`, `media/` (`icon.png`, its source `icon.svg`, the monochrome `activity-bar.svg`), the extension `README.md`, the root `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+- It writes a shipping manifest (`name: kiro-boss`, `publisher: savhascelik`, `version: 1.0.0`, repository, homepage `https://boss.flownie.com`, bugs, icon, gallery banner) without `private`, `type`, `scripts`, `dependencies` or `devDependencies`. It fails when the stage holds `node_modules` or any `workspace:` text, then calls `createVSIX` with the stage as `cwd`. Output: `<repo root>/kiro-boss-1.0.0.vsix` (gitignored).
+- `pnpm icons` (`scripts/make-icon.mjs`) draws the icon from one list of primitives and writes both `icon.svg` and the 128x128 `icon.png` (4x4 supersampling, PNG encoded with `node:zlib`).

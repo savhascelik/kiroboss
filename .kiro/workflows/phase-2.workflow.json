@@ -1,0 +1,83 @@
+{
+  "name": "kiro-boss-phase-2",
+  "description": "Builds Kiro Boss 1.0.0 on top of the visual core: shared contracts, four parallel tracks in their own git worktrees (hook-core, arena-server, game, extension), integration, VSIX packaging, one review pass, one fix pass and the merge to main.",
+  "steps": [
+    {
+      "type": "step",
+      "id": "contracts",
+      "agent": "default",
+      "effortLevel": "high",
+      "prompt": "In .worktrees/p2-contracts (branch phase2/contracts): add the phase 2 dependencies, the per-package build and typecheck config, and the shared contract from .kiro/specs/phase-2/design.md (protocol fully implemented with tests, DuelSim implemented, stubs elsewhere). Run `pnpm install --frozen-lockfile` and `pnpm verify`, then commit."
+    },
+    {
+      "type": "parallel",
+      "id": "tracks",
+      "join": "allSettled",
+      "steps": [
+        {
+          "type": "step",
+          "id": "hook",
+          "agent": "default",
+          "effortLevel": "high",
+          "prompt": "In .worktrees/p2-hook (branch phase2/hook-core, from phase2/contracts): implement packages/hook-core (recorder, git worker, installer and remover, stream tail and prune, window registry, classifyOrigin) against the contract signatures. Every test uses a temp home and mocks os.homedir(); never write to the real ~/.kiro. Run `pnpm exec vitest run packages/hook-core` and `pnpm verify`, then commit."
+        },
+        {
+          "type": "step",
+          "id": "arena",
+          "agent": "default",
+          "effortLevel": "high",
+          "prompt": "In .worktrees/p2-arena (branch phase2/arena-server, from phase2/contracts): implement apps/arena-server (static showcase, /ws gateway, Ed25519 auth, rate limits, rooms capped at 8, room boss, duels and the Ghost, leaderboard, Docker image). Run `pnpm exec vitest run apps/arena-server` and `pnpm verify`, then commit."
+        },
+        {
+          "type": "step",
+          "id": "game",
+          "agent": "field-artist",
+          "effortLevel": "high",
+          "prompt": "In .worktrees/p2-game (branch phase2/game, from phase2/contracts): implement peers, the git contribution award, duel sessions and the online adapter in packages/game-engine, spirit looks, labels and duel effects in packages/renderer, and the model picker, Ghost duel, ?peers= and the online panel in apps/showcase. Run `pnpm verify` and check `pnpm --filter @kiro-boss/showcase preview` with ?t=20, ?peers=3 and ?duel=ghost, then commit."
+        },
+        {
+          "type": "step",
+          "id": "extension",
+          "agent": "default",
+          "effortLevel": "high",
+          "prompt": "In .worktrees/p2-extension (branch phase2/extension, from phase2/contracts): implement apps/extension (manifest, host, strict-CSP webview, setup consent, live model source, model-weighted estimated credits, arena link in the host only, message guards on both sides). Run `pnpm verify` and `node apps/extension/scripts/preview.mjs --serve 5188` for a visual check, then commit."
+        }
+      ]
+    },
+    {
+      "type": "step",
+      "id": "integrate",
+      "agent": "default",
+      "effortLevel": "medium",
+      "prompt": "In .worktrees/p2-integration (branch phase2/integration): rebase and fast-forward hook-core, game, arena-server and extension in that order, fix the seams, and run `pnpm verify` after each merge. Commit the fixes."
+    },
+    {
+      "type": "step",
+      "id": "package",
+      "agent": "default",
+      "effortLevel": "medium",
+      "prompt": "In .worktrees/p2-integration: run `pnpm icons`, write the VSIX staging script, complete .kiro/specs/phase-2/ and the READMEs (community note last), list every bundled package in THIRD_PARTY_NOTICES.md, then run `pnpm verify` and `pnpm package` and check the kiro-boss-1.0.0.vsix contents. Commit."
+    },
+    {
+      "type": "step",
+      "id": "review",
+      "agent": "default",
+      "effortLevel": "medium",
+      "prompt": "Review `git diff main..phase2/integration` once against .kiro/specs/phase-2/requirements.md and .kiro/steering/*.md. Report findings with file and line; change nothing."
+    },
+    {
+      "type": "step",
+      "id": "fix",
+      "agent": "default",
+      "effortLevel": "medium",
+      "prompt": "In .worktrees/p2-integration: fix the review findings, then run `pnpm verify` and `pnpm package` once more. Commit."
+    },
+    {
+      "type": "step",
+      "id": "merge",
+      "agent": "default",
+      "effortLevel": "low",
+      "prompt": "Rebase phase2/integration onto main and fast-forward main. On main run `pnpm install --frozen-lockfile`, `pnpm verify` and `pnpm package`, remove the .worktrees/p2-* worktrees and merged phase2/* branches, and confirm `git status --porcelain` is empty."
+    }
+  ]
+}
