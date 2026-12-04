@@ -229,18 +229,11 @@ export function isWebviewMessage(value: unknown): value is WebviewMessage {
     case 'signIn':
       return only(m, 'handle', 'color') && matches(m.handle, HANDLE_PATTERN) && isOnlineColor(m.color);
     case 'arenaSend':
-      return (
-        only(m, 'message') &&
-        isClientMessage(m.message) &&
-        !HOST_ONLY.has(m.message.t)
-      );
-    case 'stats':
-      return (
-        hasExactKeys(m, ['type', 'code', 'credits'], ['bosses']) &&
-        isNum(m.code, 0, 1e12) &&
-        isNum(m.credits, 0, 1e12) &&
-        (m.bosses === undefined || isInt(m.bosses, 0, 1e7))
-      );
+      return only(m, 'message') && isClientMessage(m.message) && !HOST_ONLY.has(m.message.t);
+    case 'stats': {
+      const bosses = m.bosses === undefined || isInt(m.bosses, 0, 1e7);
+      return hasExactKeys(m, ['type', 'code', 'credits'], ['bosses']) && isNum(m.code, 0, 1e12) && isNum(m.credits, 0, 1e12) && bosses;
+    }
     case 'setMuted':
       return only(m, 'muted') && isBool(m.muted);
     case 'setDemo':
