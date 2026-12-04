@@ -40,6 +40,8 @@ export type SetupState =
 export type OnlineState =
   | { status: 'off' }
   | { status: 'connecting'; handle: string }
+  /** Signed in, but the eldest Kiro window holds the arena link and submits the shared score. */
+  | { status: 'elsewhere'; handle: string }
   | { status: 'online'; handle: string; peerId: string; color: OnlineColor }
   | { status: 'error'; reason: ArenaErrorReason | 'network' };
 
@@ -117,6 +119,7 @@ export function isOnlineState(value: unknown): value is OnlineState {
     case 'off':
       return keys();
     case 'connecting':
+    case 'elsewhere':
       return keys('handle') && matches(value.handle, HANDLE_PATTERN);
     case 'online':
       return keys('handle', 'peerId', 'color') && matches(value.handle, HANDLE_PATTERN) && matches(value.peerId, PEER_ID_PATTERN) && isOnlineColor(value.color);

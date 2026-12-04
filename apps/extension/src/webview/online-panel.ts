@@ -89,8 +89,9 @@ export class OnlinePanel {
       el('p', 'card-text', this.body, 'Sign in to share the field, duel and join the leaderboard. Only your handle, color, activity pulses and score totals are sent; never code, prompts or file paths.');
       this.board.replaceChildren();
       this.signInForm();
-    } else if (s.status === 'connecting') {
-      el('p', 'card-text', this.body, `Connecting as @${s.handle}…`);
+    } else if (s.status === 'connecting' || s.status === 'elsewhere') {
+      const text = s.status === 'connecting' ? `Connecting as @${s.handle}…` : `Signed in as @${s.handle}. Your oldest open Kiro window holds the arena, so the field, duels and score upload run there. Code from this window still counts.`;
+      el('p', 'card-text', this.body, text);
       button(el('div', 'card-actions', this.body), 'btn btn-secondary', 'Sign out', () => this.handlers.onSignOut());
     } else {
       el('p', 'card-text', this.body, `Signed in as @${s.handle}.`);

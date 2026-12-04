@@ -29,6 +29,9 @@ export function addReport(totals: ScoreTotals, last: WorldReport | null, report:
     credits: round4(totals.credits + delta(report.credits, before.credits)),
   };
 }
+export function addTotals(a: ScoreTotals, b: ScoreTotals): ScoreTotals {
+  return { points: Math.floor(a.points + b.points), credits: round4(a.credits + b.credits) };
+}
 /** The next `score.submit` payload, capped per submit; null when nothing grew. */
 export function nextSubmission(totals: ScoreTotals, submitted: ScoreTotals | null): ScoreTotals | null {
   const base = submitted ?? { points: 0, credits: 0 };

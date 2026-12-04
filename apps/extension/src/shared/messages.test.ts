@@ -25,6 +25,7 @@ const hostMessages: HostMessage[] = [
   { type: 'windows', windows: [] },
   { type: 'online', online: { status: 'online', handle: 'ada', peerId: 'pabc1234', color: 'amber' } },
   { type: 'online', online: { status: 'error', reason: 'network' } },
+  { type: 'online', online: { status: 'elsewhere', handle: 'ada' } },
   { type: 'arena', message: { t: 'pong' } },
   { type: 'sound', muted: false },
 ];

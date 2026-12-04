@@ -48,6 +48,7 @@ describe('host -> webview', () => {
       { type: 'setup', setup: { status: 'needs-consent', paths: 'C:/x' } },
       { type: 'setup', setup: { status: 'surprise' } },
       { type: 'online', online: { status: 'connecting', handle: 'A!' } },
+      { type: 'online', online: { status: 'elsewhere', handle: 'ada', peerId: 'pabc1234' } },
       { type: 'online', online: { status: 'error', reason: 'whatever' } },
       { type: 'arena', message: { t: 'field.pulse', peerId: 'pabc1234', category: 'write', code: 'x' } },
       { type: 'arena', message: { t: 'room.left', peerId: 'bad id' } },

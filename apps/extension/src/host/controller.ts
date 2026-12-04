@@ -1,20 +1,27 @@
+import { bossPaths } from '@kiro-boss/hook-core';
 import { ARENA_URL, isOnlineColor, matches, HANDLE_PATTERN, type OnlineColor } from '@kiro-boss/protocol';
 import * as vscode from 'vscode';
-import type { HostMessage, InitState, SetupState, WebviewMessage } from '../shared/messages.js';
+import type { HostMessage, InitState, OnlineState, SetupState, WebviewMessage } from '../shared/messages.js';
 import { ArenaLink } from './arena-link.js';
 import { readArenaUrl, readBudget, watchBudget } from './credits.js';
 import { loadIdentity, type Identity } from './identity.js';
 import { ModelSource } from './model-source.js';
+import { ScoreFile } from './score-store.js';
 import { Scoring } from './scoring.js';
 import { Setup } from './setup.js';
 import { StatusItem } from './status.js';
 import { StreamBridge } from './stream-bridge.js';
 import { SUBMIT_EVERY_MS } from './totals.js';
 import { ArenaViews, VIEW_ID, type ArenaView } from './view-provider.js';
-/** Wires setup, stream, model, credits, scoring, arena link and the views together. */
+/**
+ * Wires setup, stream, model, credits, scoring, arena link and the views together.
+ * The account is shared by every window, but only the eldest live window holds the
+ * arena link and submits the shared score totals; the others show 'elsewhere'.
+ */
 const MUTED_KEY = 'kiroBoss.muted';
 const DEMO_KEY = 'kiroBoss.demo';
 const ACCOUNT_KEY = 'kiroBoss.account';
+const TICK_MS = 2_000;
 export const FOCUS_COMMAND = `${VIEW_ID}.focus`;
 export class Controller implements vscode.Disposable {
   readonly views: ArenaViews;
@@ -26,7 +33,12 @@ export class Controller implements vscode.Disposable {
   private readonly status: StatusItem;
   private readonly disposables: vscode.Disposable[] = [];
   private identity: Promise<Identity> | null = null;
-  private submitTimer: ReturnType<typeof setInterval> | null = null;
+  private tick: ReturnType<typeof setInterval> | null = null;
+  private lastSubmit = 0;
+  /** `handle:color` the link is signed in with in this window. */
+  private linked: string | null = null;
+  /** Handle shown while another window holds the link. */
+  private elsewhere: string | null = null;
   constructor(private readonly context: vscode.ExtensionContext) {
     const state = context.globalState;
     this.views = new ArenaViews(context.extensionUri, {
@@ -37,7 +49,7 @@ export class Controller implements vscode.Disposable {
         if (v.visible) this.clearUnseen();
       },
     });
-    this.scoring = new Scoring(state);
+    this.scoring = new Scoring(new ScoreFile(bossPaths().scoreFile));
     this.status = new StatusItem(FOCUS_COMMAND);
     const recorder = vscode.Uri.joinPath(context.extensionUri, 'dist', 'recorder.mjs').fsPath;
     this.setup = new Setup(context, recorder, (setup) => this.onSetup(setup));
@@ -49,13 +61,17 @@ export class Controller implements vscode.Disposable {
         this.noteUnseen(events.length);
       },
       onWindows: (windows) => this.views.broadcast({ type: 'windows', windows }),
+      onLeader: () => this.syncOnline(),
     });
     this.link = new ArenaLink({
       url: () => readArenaUrl(ARENA_URL),
       identity: () => (this.identity ??= loadIdentity(context.secrets)),
       onState: (online) => {
-        this.views.broadcast({ type: 'online', online });
-        if (online.status === 'error' && online.reason !== 'network') void state.update(ACCOUNT_KEY, undefined);
+        this.views.broadcast({ type: 'online', online: this.online });
+        if (online.status === 'error' && online.reason !== 'network') {
+          this.linked = null;
+          void state.update(ACCOUNT_KEY, undefined);
+        }
       },
       onMessage: (message) => {
         if (message.t !== 'hello') this.views.broadcast({ type: 'arena', message });
@@ -73,8 +89,8 @@ export class Controller implements vscode.Disposable {
   }
   activate(): void {
     this.setup.activate(() => void vscode.commands.executeCommand(FOCUS_COMMAND));
-    const account = this.context.globalState.get<{ handle?: unknown; color?: unknown }>(ACCOUNT_KEY);
-    if (account && matches(account.handle, HANDLE_PATTERN) && isOnlineColor(account.color)) this.signIn(account.handle, account.color);
+    this.syncOnline();
+    this.tick ??= setInterval(() => this.onTick(), TICK_MS);
   }
   get muted(): boolean {
     return this.context.globalState.get<boolean>(MUTED_KEY) ?? true;
@@ -85,15 +101,17 @@ export class Controller implements vscode.Disposable {
   }
   signOut(): void {
     void this.context.globalState.update(ACCOUNT_KEY, undefined);
-    this.stopSubmitting();
+    this.linked = null;
     this.link.signOut();
+    this.syncOnline();
   }
   removeHook(): string {
     const { dataDir } = this.setup.remove();
     return dataDir;
   }
   dispose(): void {
-    this.stopSubmitting();
+    if (this.tick) clearInterval(this.tick);
+    this.tick = null;
     this.link.dispose();
     for (const d of this.disposables.splice(0)) d.dispose();
   }
@@ -106,7 +124,7 @@ export class Controller implements vscode.Disposable {
       muted: this.muted,
       demo: stored ?? !this.setup.active,
       setup: this.setup.state,
-      online: this.link.online,
+      online: this.online,
       windows: this.bridge.presence,
       fullTab: view.fullTab,
     };
@@ -116,22 +134,43 @@ export class Controller implements vscode.Disposable {
     else this.bridge.stop();
     this.views.broadcast({ type: 'setup', setup });
   }
+  private get online(): OnlineState {
+    return this.elsewhere ? { status: 'elsewhere', handle: this.elsewhere } : this.link.online;
+  }
   private signIn(handle: string, color: OnlineColor): void {
     void this.context.globalState.update(ACCOUNT_KEY, { handle, color });
-    this.link.signIn(handle, color);
-    this.startSubmitting();
+    this.linked = null;
+    this.syncOnline();
   }
-  private startSubmitting(): void {
-    if (this.submitTimer) return;
-    this.submitTimer = setInterval(() => {
-      if (!this.link.ready) return;
-      const next = this.scoring.takeSubmission();
-      if (next) this.link.send({ t: 'score.submit', points: next.points, credits: next.credits });
-    }, SUBMIT_EVERY_MS);
+  private account(): { handle: string; color: OnlineColor } | null {
+    const a = this.context.globalState.get<{ handle?: unknown; color?: unknown }>(ACCOUNT_KEY);
+    return a && matches(a.handle, HANDLE_PATTERN) && isOnlineColor(a.color) ? { handle: a.handle, color: a.color } : null;
   }
-  private stopSubmitting(): void {
-    if (this.submitTimer) clearInterval(this.submitTimer);
-    this.submitTimer = null;
+  /** Connects in the eldest window when an account is stored; every other window steps back. */
+  private syncOnline(): void {
+    const account = this.account();
+    const leader = this.bridge.leader;
+    const elsewhere = account && !leader ? account.handle : null;
+    const changed = elsewhere !== this.elsewhere;
+    this.elsewhere = elsewhere;
+    const key = account ? `${account.handle}:${account.color}` : null;
+    if (account && leader && key !== this.linked) {
+      this.linked = key;
+      this.link.signIn(account.handle, account.color);
+    } else if (this.linked && (!account || !leader)) {
+      this.linked = null;
+      this.link.signOut();
+    } else if (changed) {
+      this.views.broadcast({ type: 'online', online: this.online });
+    }
+  }
+  private onTick(): void {
+    this.syncOnline();
+    this.scoring.flush();
+    if (!this.link.ready || Date.now() - this.lastSubmit < SUBMIT_EVERY_MS) return;
+    this.lastSubmit = Date.now();
+    const next = this.scoring.takeSubmission();
+    if (next) this.link.send({ t: 'score.submit', points: next.points, credits: next.credits });
   }
   private noteUnseen(count: number): void {
     if (this.views.views.some((v) => v.visible)) return;

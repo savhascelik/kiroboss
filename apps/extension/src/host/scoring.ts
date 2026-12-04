@@ -1,25 +1,24 @@
-import type * as vscode from 'vscode';
-import { addReport, isScoreTotals, nextSubmission, type ScoreTotals, type WorldReport } from './totals.js';
+import type { ScoreStore } from './score-store.js';
+import { addReport, addTotals, nextSubmission, type ScoreTotals, type WorldReport } from './totals.js';
 /**
- * Score totals across views. Every view sees the same events, so only one view
- * (the scorer: the oldest open one) adds to the totals. A view that takes over
- * starts from its next report as a baseline, so nothing is counted twice.
+ * Score totals across views and windows. Every view of a window sees the same
+ * events, so only one view (the scorer: the oldest open one) counts. A view that
+ * takes over starts from its next report as a baseline, so nothing is counted twice.
+ * Each window adds only its own delta to the shared store; a delta that meets a
+ * busy store waits in `pending` for the next report.
  */
-const TOTALS_KEY = 'kiroBoss.totals';
-const SUBMITTED_KEY = 'kiroBoss.submitted';
+const ZERO: ScoreTotals = { points: 0, credits: 0 };
 export class Scoring {
   private totalsValue: ScoreTotals;
-  private submitted: ScoreTotals | null;
+  private pending: ScoreTotals = ZERO;
   private scorer: number | null = null;
   private takeover = false;
   private readonly last = new Map<number, WorldReport>();
   private latestCode = 0;
-  constructor(private readonly state: vscode.Memento) {
-    const saved = state.get<unknown>(TOTALS_KEY);
-    this.totalsValue = isScoreTotals(saved) ? saved : { points: 0, credits: 0 };
-    const sent = state.get<unknown>(SUBMITTED_KEY);
-    this.submitted = isScoreTotals(sent) ? sent : null;
+  constructor(private readonly store: ScoreStore) {
+    this.totalsValue = store.read().totals;
   }
+  /** Totals of every window as last seen in the store. */
   get totals(): ScoreTotals {
     return this.totalsValue;
   }
@@ -36,7 +35,7 @@ export class Scoring {
     this.scorer = remaining.length > 0 ? Math.min(...remaining) : null;
     this.takeover = this.scorer !== null;
   }
-  /** Returns true when the totals changed. */
+  /** Returns true when this report added to the totals. */
   report(viewId: number, report: WorldReport): boolean {
     if (this.scorer === null) this.scorer = viewId;
     const before = this.last.get(viewId) ?? null;
@@ -47,18 +46,30 @@ export class Scoring {
       this.takeover = false;
       return false;
     }
-    const next = addReport(this.totalsValue, before, report);
-    if (next.points === this.totalsValue.points && next.credits === this.totalsValue.credits) return false;
-    this.totalsValue = next;
-    void this.state.update(TOTALS_KEY, next);
+    const added = addReport(ZERO, before, report);
+    if (added.points === 0 && added.credits === 0) return false;
+    this.pending = addTotals(this.pending, added);
+    this.flush();
     return true;
   }
-  /** Next `score.submit` payload while online; remembered as sent. */
+  /** Next `score.submit` payload while online; remembered as sent. Only one window submits. */
   takeSubmission(): ScoreTotals | null {
-    const next = nextSubmission(this.totalsValue, this.submitted);
-    if (!next) return null;
-    this.submitted = next;
-    void this.state.update(SUBMITTED_KEY, next);
-    return next;
+    this.flush();
+    let next: ScoreTotals | null = null;
+    const saved = this.store.update((score) => {
+      next = nextSubmission(score.totals, score.submitted);
+      return next ? { ...score, submitted: next } : score;
+    });
+    if (saved) this.totalsValue = saved.totals;
+    return saved ? next : null;
+  }
+  /** Writes a delta that met a busy store. */
+  flush(): void {
+    if (this.pending.points === 0 && this.pending.credits === 0) return;
+    const pending = this.pending;
+    const saved = this.store.update((score) => ({ ...score, totals: addTotals(score.totals, pending) }));
+    if (!saved) return;
+    this.pending = ZERO;
+    this.totalsValue = saved.totals;
   }
 }

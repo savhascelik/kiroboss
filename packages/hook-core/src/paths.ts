@@ -13,6 +13,8 @@ export interface BossPaths {
   streamDir: string;
   windowsDir: string;
   gitDir: string;
+  /** Shared score totals of every window: <home>/.kiro/kiro-boss/score.json */
+  scoreFile: string;
 }
 
 export function bossPaths(home: string = homedir()): BossPaths {
@@ -27,6 +29,7 @@ export function bossPaths(home: string = homedir()): BossPaths {
     streamDir: join(dataDir, 'stream'),
     windowsDir: join(dataDir, 'windows'),
     gitDir: join(dataDir, 'git'),
+    scoreFile: join(dataDir, 'score.json'),
   };
 }
 

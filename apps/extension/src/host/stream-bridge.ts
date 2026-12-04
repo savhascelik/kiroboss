@@ -14,6 +14,8 @@ export interface StreamBridgeOptions {
   models(): { ide: string | null; cli: string | null };
   onEvents(events: KiroEvent[]): void;
   onWindows(windows: Array<{ windowId: string }>): void;
+  /** The set of other live windows changed, so the eldest window may have changed. */
+  onLeader(): void;
 }
 const sanitizeId = (id: string) => (id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'window');
 export function windowFolders(): string[] {
@@ -32,6 +34,10 @@ export class StreamBridge implements vscode.Disposable {
   constructor(private readonly options: StreamBridgeOptions) {}
   get running(): boolean {
     return this.tail !== null;
+  }
+  /** True when this window is the eldest live one, or the only one known. */
+  get leader(): boolean {
+    return this.registry?.isEldest() ?? true;
   }
   get presence(): Array<{ windowId: string }> {
     return presenceWindows(this.others, this.withSession);
@@ -58,8 +64,16 @@ export class StreamBridge implements vscode.Disposable {
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.restart()),
     );
     this.publishWindows();
+    this.options.onLeader();
   }
   stop(): void {
+    this.halt();
+    this.options.onLeader();
+  }
+  dispose(): void {
+    this.halt();
+  }
+  private halt(): void {
     this.tail?.stop();
     this.tail = null;
     this.registry?.stop();
@@ -71,11 +85,8 @@ export class StreamBridge implements vscode.Disposable {
     this.withSession.clear();
     this.publishWindows();
   }
-  dispose(): void {
-    this.stop();
-  }
   private restart(): void {
-    this.stop();
+    this.halt();
     this.start();
   }
   private setOthers(others: WindowEntry[]): void {
@@ -83,6 +94,7 @@ export class StreamBridge implements vscode.Disposable {
     for (const id of [...this.withSession]) if (!live.has(id)) this.withSession.delete(id);
     this.others = others;
     this.publishWindows();
+    this.options.onLeader();
   }
   private publishWindows(): void {
     const windows = this.presence;

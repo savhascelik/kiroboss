@@ -68,7 +68,7 @@ Kiro hooks ─> recorder.mjs ─> ~/.kiro/kiro-boss/stream/*.jsonl
 - **Active model.** The host reads `kiroAgent.modelSelection`, falling back to `kiroAgent.agentModelSelection`, live through `onDidChangeConfiguration`; CLI sessions use `chat.defaultModel` from `~/.kiro/settings/cli.json`. Demo mode and the showcase keep a manual picker.
 - **Origin tagging.** The host tags each stream event before the webview sees it: `cwd` inside this window's folders is `origin:'self'`, scored; inside another registered window's folders is `origin:'other'`, unscored; neither is a CLI session, scored only in the eldest live window. With no folder open, everything not claimed by another registered window is self. The rule lives in `classifyOrigin` (`packages/hook-core`), and the host only applies it.
 - **Identity.** Ed25519. The extension keeps a PKCS8 PEM in secret storage; the showcase keeps a non-extractable WebCrypto key in IndexedDB. The first claim binds a handle to a key; a different key later gets `handle-taken`. Network is off by default; Sign-In is one inline handle field, a color swatch and a button.
-- **Score totals.** Cumulative since install, kept by the host, submitted at most every 10 s as `score.submit { points, credits }`. The server accepts only non-decreasing totals, at most +20000 points and +2000 credits per submit, efficiency at most 50000, and ranks a handle from 10 credits. Player clicks and toys never add Code.
+- **Score totals.** Cumulative since install and shared by every window in `~/.kiro/kiro-boss/score.json`: each window adds only its own delta with a locked read-modify-write. Only the eldest live window holds the arena link and submits; the other windows show the account as signed in elsewhere. Totals are submitted at most every 10 s as `score.submit { points, credits }`. The server accepts only non-decreasing totals, at most +20000 points and +2000 credits per submit, efficiency at most 50000, and ranks a handle from 10 credits. Player clicks and toys never add Code.
 
 ## Shared contract
 
@@ -98,7 +98,7 @@ Kiro hooks ─> recorder.mjs ─> ~/.kiro/kiro-boss/stream/*.jsonl
 - `spiritLook(color)`, `BossRenderer.pickHero(clientX, clientY)`, `SoundCue` and `SoundBoard.cue(kind)`.
 
 ### Hook core
-- `bossPaths(home)`: `<home>/.kiro/hooks/kiro-boss.json` and `<home>/.kiro/kiro-boss/{recorder.mjs,stream,windows,git}`; `toForwardSlashes`, `safeSessionFile`.
+- `bossPaths(home)`: `<home>/.kiro/hooks/kiro-boss.json` and `<home>/.kiro/kiro-boss/{recorder.mjs,stream,windows,git,score.json}`; `toForwardSlashes`, `safeSessionFile`.
 - Installer: `hookCommand`, `buildHookFile` (v1 format, the four triggers, `timeout: 15`, never `PreToolUse`), `installTargets`, `checkNode`, `installHook`, `removeHook`, `hookStatus`.
 - Stream: `readFrom`, `StreamTail`, `pruneStream`. Windows: `WindowEntry`, `WindowRegistry`, `WINDOW_HEARTBEAT_MS` 10 s, `WINDOW_STALE_MS` 35 s. Origin: `classifyOrigin`.
 - Recorder bundle: `packages/hook-core/dist/recorder.mjs`, built by `scripts/build-recorder.mjs`.
