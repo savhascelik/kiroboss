@@ -1,4 +1,6 @@
 import { folderLabel, sessionRoleFor, spiritForSession, strikeStyleForModel, type KiroEvent } from '@kiro-boss/protocol';
+import { newHeroCombat } from './actor-factory.js';
+import { endCombat } from './attacks/theft.js';
 import { range } from './rng.js';
 import { finishRound, startRound } from './show/round.js';
 import { restyle } from './show/words.js';
@@ -46,6 +48,7 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
     label: null,
     folder: role === 'main' ? null : folderLabel(event.cwd),
     peerId: null,
+    combat: newHeroCombat(),
   };
   world.heroes.push(hero);
   emit(world, { type: 'heroJoin', heroId: hero.id });
@@ -75,6 +78,7 @@ export function markSessionStopped(world: World, sessionId: string): void {
   }
   if (world.running && world.activeSessions.length === 0) {
     world.running = false;
+    endCombat(world);
     finishRound(world);
     world.stats.rounds += 1;
     emit(world, { type: 'pause' });

@@ -1,4 +1,5 @@
 import type { ToolCategory } from '@kiro-boss/protocol';
+import { makeFoe } from './actor-factory.js';
 import { nextRandom, range } from './rng.js';
 import { FOES, MAX_FOES } from './tuning.js';
 import type { Foe, FoeKind, Vec2, World } from './types.js';
@@ -45,7 +46,7 @@ export function spawnFoe(
   const living = world.foes.filter((f) => f.phase !== 'dying');
   if (living.length >= MAX_FOES && kind !== 'boss') {
     if (practice) return null;
-    const host = living.find((f) => !f.practice && f.roomBossId === null);
+    const host = living.find((f) => !f.practice && f.roomBossId === null && f.value > 0);
     if (host) {
       host.value += value;
       world.stats.pendingCode += value;
@@ -55,7 +56,7 @@ export function spawnFoe(
   }
   const spec = FOES[kind];
   const pos = options.at ?? pickSpot(world, kind);
-  const foe: Foe = {
+  const foe = makeFoe({
     id: allocId(world),
     kind,
     category,
@@ -74,7 +75,7 @@ export function spawnFoe(
     hitFlash: 0,
     roomBossId: null,
     pulsePeer: null,
-  };
+  });
   world.foes.push(foe);
   if (!practice) world.stats.pendingCode += foe.value;
   if (kind === 'boss' && !practice) world.stats.bosses += 1;

@@ -1,4 +1,6 @@
 import { spiritForSession, type SpiritColor, type StrikeStyle, type ToolCategory } from '@kiro-boss/protocol';
+import { newHeroCombat } from './actor-factory.js';
+import { releaseStolen } from './attacks/theft.js';
 import { harvestFoe } from './combat.js';
 import { range } from './rng.js';
 import { restyle } from './show/words.js';
@@ -56,6 +58,7 @@ function addHero(world: World, sessionId: string, style: StrikeStyle, look: Pick
     // A resting world does not step heroes, so arrivals then appear at once instead of fading in.
     presence: world.timeScale > 0 ? 0 : 1,
     ...look,
+    combat: newHeroCombat(),
   };
   world.heroes.push(hero);
   emit(world, { type: 'heroJoin', heroId: hero.id });
@@ -93,6 +96,8 @@ function roomBossDown(world: World, bossId: string): void {
   const lead = leadHero(world);
   if (lead) harvestFoe(world, boss, lead);
   else {
+    releaseStolen(world, boss, true);
+    boss.attack = null;
     boss.phase = 'dying';
     boss.phaseT = 0;
   }

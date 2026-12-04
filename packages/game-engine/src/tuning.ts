@@ -19,6 +19,9 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   brute: { hp: 5, value: 20, radius: 0.95, speed: 0.45, riseTime: 1.3, dieTime: 0.7 },
   wisp: { hp: 2, value: 14, radius: 0.5, speed: 1.6, riseTime: 0.8, dieTime: 0.5 },
   boss: { hp: 26, value: 120, radius: 2.3, speed: 0, riseTime: 2.2, dieTime: 1.4 },
+  spitter: { hp: 2, value: 14, radius: 0.6, speed: 0.5, riseTime: 0.9, dieTime: 0.55 },
+  scarecrow: { hp: 6, value: 0, radius: 0.7, speed: 0.8, riseTime: 1.6, dieTime: 0.8 },
+  crow: { hp: 1, value: 0, radius: 0.35, speed: 3.2, riseTime: 0.4, dieTime: 0.4 },
 };
 
 export interface StyleSpec {

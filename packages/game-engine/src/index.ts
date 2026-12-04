@@ -6,7 +6,8 @@ export { applyCommand, foeAt, MAX_PRACTICE, type PlayerCommand } from './command
 export { stepWorld } from './step.js';
 export { createWorld, efficiency, leadHero } from './world.js';
 export { ORB_FLIGHT } from './orbs.js';
-export { hashString } from './rng.js';
+export { hashString, hashUnit } from './rng.js';
+export { makeFoe, newHeroCombat, type FoeFields } from './actor-factory.js';
 export { applyPeer, drainRoomHits, heroByPeer, type PeerInput } from './peers.js';
 export { DemoStream, DEMO_MODELS, type DemoStreamOptions } from './demo/demo-stream.js';
 export { DuelSim, type DuelSimOptions } from './duel/sim.js';

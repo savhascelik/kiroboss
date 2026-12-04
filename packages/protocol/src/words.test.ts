@@ -26,4 +26,9 @@ describe('headlines', () => {
   it('gives every headline a tone', () => {
     for (const word of HEADLINE_WORDS) expect(['frost', 'amber']).toContain(HEADLINE_TONES[word]);
   });
+
+  it('has a frost PERFECT word for a perfect dodge', () => {
+    expect(HEADLINE_WORDS).toContain('PERFECT');
+    expect(HEADLINE_TONES.PERFECT).toBe('frost');
+  });
 });

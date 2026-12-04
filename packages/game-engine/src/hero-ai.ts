@@ -1,21 +1,14 @@
+import { autoDodge, DODGE } from './ai/dodge.js';
+import { countCombo, engage } from './ai/engage.js';
+import { steer, turnToward } from './ai/motion.js';
 import { canBeHit, resolveStrike } from './combat.js';
 import { isPresenceHero } from './peers.js';
 import { FOES, HERO, STYLES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
 import { angleTo, distance, emit, leadHero } from './world.js';
 
-function turnToward(current: number, target: number, maxStep: number): number {
-  let delta = target - current;
-  while (delta > Math.PI) delta -= Math.PI * 2;
-  while (delta < -Math.PI) delta += Math.PI * 2;
-  return current + Math.max(-maxStep, Math.min(maxStep, delta));
-}
-
-function steer(hero: Hero, dirX: number, dirZ: number, speed: number, dt: number): void {
-  const blend = 1 - Math.exp(-dt * 9);
-  hero.vel.x += (dirX * speed - hero.vel.x) * blend;
-  hero.vel.z += (dirZ * speed - hero.vel.z) * blend;
-}
+/** Score bonus that sends heroes after a foe holding stolen Code first. */
+const THIEF_BONUS = 6;
 
 function pickTarget(world: World, hero: Hero): Foe | null {
   let best: Foe | null = null;
@@ -27,6 +20,7 @@ function pickTarget(world: World, hero: Hero): Foe | null {
     if (foe.marked) score -= 1000;
     if (world.heroes.some((h) => h !== hero && h.targetId === foe.id)) score += 5;
     if (foe.kind === 'boss' && hero.role !== 'main') score -= 3;
+    if (foe.stolen > 0) score -= THIEF_BONUS;
     if (score < bestScore) {
       bestScore = score;
       best = foe;
@@ -86,6 +80,7 @@ function chase(world: World, hero: Hero, target: Foe, dt: number): void {
     hero.actionT = 0;
     hero.hitDone = false;
     hero.facing = aim;
+    countCombo(hero, target);
     steer(hero, 0, 0, 0, 1);
     return;
   }
@@ -123,18 +118,37 @@ function separate(world: World, hero: Hero, dt: number): void {
   }
 }
 
+/** Ends a dash or dodge: keep a little of the burst as a run. */
+function endBurst(hero: Hero): void {
+  hero.action = 'run';
+  hero.vel.x *= 0.25;
+  hero.vel.z *= 0.25;
+}
+
 export function stepHero(world: World, hero: Hero, dt: number): void {
+  const c = hero.combat;
   hero.dashCooldown = Math.max(0, hero.dashCooldown - dt);
+  c.dodgeCd = Math.max(0, c.dodgeCd - dt);
   hero.actionT += dt;
   if (hero.action === 'leave') {
     hero.presence = Math.max(0, hero.presence - dt * 0.8);
     steer(hero, 0, 0, 0, dt);
   } else {
     hero.presence = Math.min(1, hero.presence + dt * 1.5);
+    if (!isPresenceHero(hero)) autoDodge(world, hero);
     if (hero.action === 'stagger') {
       hero.vel.x *= Math.exp(-dt * 5);
       hero.vel.z *= Math.exp(-dt * 5);
-      if (hero.actionT >= HERO.staggerTime) hero.action = 'idle';
+      if (hero.actionT >= Math.max(HERO.staggerTime, c.daze)) {
+        hero.action = 'idle';
+        c.daze = 0;
+      }
+    } else if (hero.action === 'dodge') {
+      c.dodgeT += dt;
+      if (c.dodgeT >= DODGE.seconds) {
+        endBurst(hero);
+        c.perfect = false;
+      }
     } else if (hero.action === 'strike') {
       const spec = STYLES[hero.style];
       const target = currentTarget(world, hero);
@@ -144,18 +158,14 @@ export function stepHero(world: World, hero: Hero, dt: number): void {
       }
       if (hero.actionT >= spec.swing) hero.action = 'idle';
     } else if (hero.action === 'dash') {
-      if (hero.actionT >= HERO.dashTime) {
-        hero.action = 'run';
-        hero.vel.x *= 0.25;
-        hero.vel.z *= 0.25;
-      }
+      if (hero.actionT >= HERO.dashTime) endBurst(hero);
     } else if (isPresenceHero(hero)) {
       rest(world, hero, dt);
     } else {
       const target = currentTarget(world, hero) ?? pickTarget(world, hero);
       if (target) {
         hero.targetId = target.id;
-        chase(world, hero, target, dt);
+        if (!engage(world, hero, target, dt)) chase(world, hero, target, dt);
       } else {
         idle(world, hero, dt);
       }

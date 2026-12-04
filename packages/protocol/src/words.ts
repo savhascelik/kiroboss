@@ -15,7 +15,7 @@ export function whisperWordFor(category: ToolCategory, test?: TestOutcome): Whis
 export const WHISPER_SECONDS = { fadeIn: 0.5, hold: 0.9, fadeOut: 0.6 } as const;
 
 /** Big kinetic words, only for important moments. */
-export const HEADLINE_WORDS = ['BOSS', 'CRITICAL', 'COMMIT', 'FAILED', 'HARVEST', 'CLASH', 'FROZEN', 'K.O.'] as const;
+export const HEADLINE_WORDS = ['BOSS', 'CRITICAL', 'COMMIT', 'FAILED', 'HARVEST', 'CLASH', 'FROZEN', 'K.O.', 'PERFECT'] as const;
 export type HeadlineWord = (typeof HEADLINE_WORDS)[number];
 
 /** At most one headline every HEADLINE_GAP_SECONDS. */
@@ -36,6 +36,7 @@ export const HEADLINE_TONES: Readonly<Record<HeadlineWord, HeadlineTone>> = {
   CLASH: 'frost',
   FROZEN: 'frost',
   'K.O.': 'amber',
+  PERFECT: 'frost',
 };
 
 export type ScreenSide = 'left' | 'right';

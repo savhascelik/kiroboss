@@ -11,6 +11,7 @@ export const MOMENT_WEIGHTS: Readonly<Record<MomentKind, number>> = {
   harvest: 1,
   clash: 3,
   knockout: 10,
+  perfect: 4,
 };
 export const MAX_MOMENTS = 400;
 const TICKS_PER_SECOND = 60;
@@ -33,6 +34,10 @@ export function startRound(world: World): void {
     startHarvests: stats.harvests,
     bestCombo: 0,
     moments: [],
+    perfectDodges: 0,
+    hitsTaken: 0,
+    codeStolen: 0,
+    codeRecovered: 0,
   };
 }
 

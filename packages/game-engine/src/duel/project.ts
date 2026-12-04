@@ -8,6 +8,7 @@ import {
   type DuelSpiritSnap,
   type WeaponFamily,
 } from '@kiro-boss/protocol';
+import { makeFoe, newHeroCombat } from '../actor-factory.js';
 import { hashString } from '../rng.js';
 import { FOES, STYLES } from '../tuning.js';
 import type { Foe, Hero, HeroAction, World } from '../types.js';
@@ -56,6 +57,7 @@ function makeHero(world: World, side: DuelSide, local: boolean, opponent: DuelHu
     label: local ? null : opponent.ghost ? opponent.name : `@${opponent.handle}`,
     folder: null,
     peerId: null,
+    combat: newHeroCombat(),
   };
 }
 /**
@@ -156,7 +158,7 @@ export class DuelProjection {
       let foe = this.pumpkins.get(p.id);
       if (!foe) {
         if (p.phase === 'cut') continue;
-        foe = {
+        foe = makeFoe({
           id: allocId(world),
           kind: 'sprout',
           category: 'other',
@@ -175,7 +177,7 @@ export class DuelProjection {
           hitFlash: 0,
           roomBossId: null,
           pulsePeer: null,
-        };
+        });
         this.pumpkins.set(p.id, foe);
         world.foes.push(foe);
         emit(world, { type: 'spawn', foeId: foe.id, kind: 'sprout', x: p.x, z: p.z });

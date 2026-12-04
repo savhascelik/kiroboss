@@ -3,7 +3,16 @@ import type { Vec2, World } from './types.js';
 /** What a World currently shows: the endless field or a 1v1 duel projection. */
 export type WorldMode = 'field' | 'duel';
 
-export type MomentKind = 'boss' | 'bossDown' | 'critical' | 'commit' | 'failed' | 'harvest' | 'clash' | 'knockout';
+export type MomentKind =
+  | 'boss'
+  | 'bossDown'
+  | 'critical'
+  | 'commit'
+  | 'failed'
+  | 'harvest'
+  | 'clash'
+  | 'knockout'
+  | 'perfect';
 
 /** A notable moment of the round, weighted for picking the best stretch to replay. */
 export interface RoundMoment {
@@ -25,6 +34,10 @@ export interface RoundTrack {
   startHarvests: number;
   bestCombo: number;
   moments: RoundMoment[];
+  perfectDodges: number;
+  hitsTaken: number;
+  codeStolen: number;
+  codeRecovered: number;
 }
 
 export interface BestMoment {

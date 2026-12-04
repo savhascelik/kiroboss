@@ -1,8 +1,24 @@
-import type { World } from './types.js';
-import { emit, leadHero } from './world.js';
+import type { Vec2, World } from './types.js';
+import { allocId, emit, leadHero } from './world.js';
 
 /** Seconds a Code orb flies from a harvested foe to its hero. */
 export const ORB_FLIGHT = 0.95;
+
+/** Splits `value` over `count` orbs that leave `from` one after another toward a hero. */
+export function burstOrbs(world: World, from: Vec2, heroId: number, value: number, count: number): void {
+  const share = Math.floor(value / count);
+  let rest = value - share * count;
+  for (let i = 0; i < count; i++) {
+    const part = share + (rest > 0 ? 1 : 0);
+    if (rest > 0) rest--;
+    world.orbs.push({ id: allocId(world), from: { x: from.x, z: from.z }, heroId, t: -i * 0.07, value: part });
+  }
+}
+
+/** Orb count of a burst worth `value`: one per 12 Code, 1 to 8. */
+export function orbCount(value: number): number {
+  return Math.max(1, Math.min(8, Math.ceil(value / 12)));
+}
 
 export function stepOrbs(world: World, dt: number): void {
   const keep = [];

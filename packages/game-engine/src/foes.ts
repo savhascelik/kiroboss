@@ -1,6 +1,7 @@
-import { BOSS_SLAM_EVERY, BOSS_SLAM_RADIUS, FOES } from './tuning.js';
+import { stepFoeAttack } from './attacks/foe-attacks.js';
+import { FOES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
-import { angleTo, distance, emit } from './world.js';
+import { angleTo, distance } from './world.js';
 
 function nearestHero(world: World, foe: Foe): Hero | null {
   let best: Hero | null = null;
@@ -14,22 +15,6 @@ function nearestHero(world: World, foe: Foe): Hero | null {
     }
   }
   return best;
-}
-
-function slam(world: World, boss: Foe): void {
-  emit(world, { type: 'slam', foeId: boss.id, x: boss.pos.x, z: boss.pos.z });
-  world.stats.combo = 0;
-  for (const hero of world.heroes) {
-    const d = distance(hero.pos, boss.pos);
-    if (d > BOSS_SLAM_RADIUS || hero.action === 'leave') continue;
-    const away = angleTo(boss.pos, hero.pos);
-    const force = 9 * (1 - d / BOSS_SLAM_RADIUS) + 4;
-    hero.action = 'stagger';
-    hero.actionT = 0;
-    hero.targetId = null;
-    hero.vel.x = Math.sin(away) * force;
-    hero.vel.z = Math.cos(away) * force;
-  }
 }
 
 function move(world: World, foe: Foe, dt: number): void {
@@ -67,17 +52,14 @@ export function stepFoe(world: World, foe: Foe, dt: number): boolean {
     return true;
   }
   if (foe.frozen > 0) {
+    // Frost breaks a wind-up.
+    foe.attack = null;
     foe.frozen = Math.max(0, foe.frozen - dt);
     return true;
   }
-  move(world, foe, dt);
-  if (foe.kind === 'boss') {
-    foe.attackT -= dt;
-    if (foe.attackT <= 0) {
-      foe.attackT = BOSS_SLAM_EVERY;
-      slam(world, foe);
-    }
-  }
+  // A foe holds still while it winds up, so its telegraph stays where it points.
+  if (!foe.attack) move(world, foe, dt);
+  stepFoeAttack(world, foe, dt);
   return true;
 }
 

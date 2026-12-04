@@ -1,16 +1,11 @@
-import type {
-  HeadlineWord,
-  PeakAttackName,
-  SessionRole,
-  SpiritColor,
-  StrikeStyle,
-  Technique,
-  ToolCategory,
-  WeaponFamily,
-  WhisperWord,
-} from '@kiro-boss/protocol';
+import type { SessionRole, SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
+import type { CombatTotals, FoeAttack, HeroCombat } from './combat-types.js';
+import type { FxEvent } from './fx-types.js';
 import type { RngState } from './rng.js';
 import type { ReplayInfo, RoundSummary, RoundTrack, WorldMode } from './show-types.js';
+
+export type * from './combat-types.js';
+export type { FxEvent } from './fx-types.js';
 
 /** Ground-plane position. Height is a rendering concern. */
 export interface Vec2 {
@@ -18,7 +13,7 @@ export interface Vec2 {
   z: number;
 }
 
-export type HeroAction = 'idle' | 'run' | 'dash' | 'strike' | 'stagger' | 'rest' | 'leave';
+export type HeroAction = 'idle' | 'run' | 'dash' | 'strike' | 'stagger' | 'rest' | 'leave' | 'dodge';
 
 export interface Hero {
   id: number;
@@ -48,9 +43,10 @@ export interface Hero {
   folder: string | null;
   /** Arena peer id of a remote spirit; null = a local hero. */
   peerId: string | null;
+  combat: HeroCombat;
 }
 
-export type FoeKind = 'sprout' | 'brute' | 'wisp' | 'boss';
+export type FoeKind = 'sprout' | 'brute' | 'wisp' | 'boss' | 'spitter' | 'scarecrow' | 'crow';
 export type FoePhase = 'rising' | 'active' | 'dying';
 
 export interface Foe {
@@ -68,8 +64,16 @@ export interface Foe {
   /** Planted by the player: yields no Code. */
   practice: boolean;
   marked: boolean;
-  /** Seconds until the next boss slam or brute lunge. */
+  /** Seconds until the next attack wind-up may start. */
   attackT: number;
+  /** The telegraphed attack winding up now; null = none. */
+  attack: FoeAttack | null;
+  /** Attacks this foe has started; seeds its timing variety. */
+  attacks: number;
+  /** Code taken from in-flight orbs; harvesting this foe pays it back. */
+  stolen: number;
+  /** Field essence this foe carries (field life). */
+  essence: number;
   /** Seconds of stun left (frost nova toy). */
   frozen: number;
   /** Stable cosmetic seed for the renderer. */
@@ -89,55 +93,6 @@ export interface CodeOrb {
   t: number;
   value: number;
 }
-
-export type FxEvent =
-  | {
-      type: 'strike';
-      heroId: number;
-      foeId: number;
-      style: StrikeStyle;
-      x: number;
-      z: number;
-      facing: number;
-      crit: boolean;
-      weapon: WeaponFamily;
-      technique: Technique;
-      /** Step within the three-hit combo: 0, 1, then 2 = finisher. */
-      combo: number;
-    }
-  | { type: 'dash'; heroId: number; x: number; z: number; facing: number }
-  | { type: 'spawn'; foeId: number; kind: FoeKind; x: number; z: number }
-  | { type: 'harvest'; foeId: number; kind: FoeKind; x: number; z: number; value: number }
-  | { type: 'collect'; heroId: number; value: number }
-  | { type: 'slam'; foeId: number; x: number; z: number }
-  | { type: 'nova'; x: number; z: number }
-  | { type: 'seed'; x: number; z: number }
-  | { type: 'empower'; heroId: number }
-  | { type: 'heroJoin'; heroId: number }
-  | { type: 'heroLeave'; heroId: number }
-  | { type: 'pause' }
-  | { type: 'resume' }
-  | { type: 'clash'; heroId: number; targetId: number; x: number; z: number; facing: number; damage: number; frost: boolean }
-  | { type: 'charge'; heroId: number; charge: number }
-  | { type: 'contribution'; heroId: number | null; value: number }
-  | { type: 'whisper'; word: WhisperWord; foeId: number | null; x: number; z: number }
-  /** The screen side is computed by the renderer from the camera. */
-  | { type: 'headline'; word: HeadlineWord; x: number; z: number }
-  | { type: 'weaponShift'; heroId: number; from: WeaponFamily; to: WeaponFamily }
-  | { type: 'weaponClash'; heroId: number; targetId: number; x: number; z: number }
-  | {
-      type: 'peakAttack';
-      heroId: number;
-      targetId: number;
-      weapon: WeaponFamily;
-      attack: PeakAttackName;
-      charge: number;
-      hit: boolean;
-      x: number;
-      z: number;
-      facing: number;
-    }
-  | { type: 'knockout'; winnerId: number; loserId: number; x: number; z: number };
 
 export interface FxRecord {
   seq: number;
@@ -193,4 +148,5 @@ export interface World {
   round: RoundTrack;
   lastRound: RoundSummary | null;
   replay: ReplayInfo | null;
+  combat: CombatTotals;
 }

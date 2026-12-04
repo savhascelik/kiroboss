@@ -1,4 +1,4 @@
-import { createWorld, type Foe, type FxEvent, type Hero, type World } from '@kiro-boss/game-engine';
+import { createWorld, makeFoe, newHeroCombat, type Foe, type FxEvent, type Hero, type World } from '@kiro-boss/game-engine';
 import { describe, expect, it } from 'vitest';
 import { CameraDirector, SLOW_MOTION } from './director.js';
 import { bossDistance, duelDistance, duelFraming, SHOT_GAP_SECONDS } from './shots.js';
@@ -23,13 +23,14 @@ function hero(id: number, x: number, z: number, peerId: string | null = null): H
     label: null,
     folder: null,
     peerId,
+    combat: newHeroCombat(),
   };
 }
 function boss(id: number, x: number, z: number): Foe {
-  return {
+  return makeFoe({
     id, kind: 'boss', category: 'write', pos: { x, z }, hp: 40, maxHp: 40, phase: 'active', phaseT: 0, age: 0,
     value: 10, practice: false, marked: false, attackT: 1, frozen: 0, look: 1, hitFlash: 0, roomBossId: null, pulsePeer: null,
-  };
+  });
 }
 function world(): World {
   const w = createWorld(7);

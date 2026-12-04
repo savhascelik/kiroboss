@@ -1,9 +1,10 @@
 import { comboStep, techniqueForCategory, weaponForStyle } from '@kiro-boss/protocol';
 import { noteCombo, recordMoment } from './show/round.js';
 import { emitHeadline, fieldNow } from './show/words.js';
+import { burstOrbs, orbCount } from './orbs.js';
 import { FOES, STYLES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
-import { allocId, distance, emit } from './world.js';
+import { distance, emit } from './world.js';
 
 export function canBeHit(foe: Foe): boolean {
   if (foe.phase === 'dying') return false;
@@ -21,26 +22,21 @@ export function harvestFoe(world: World, foe: Foe, hero: Hero): void {
   stats.combo += 1;
   stats.bestCombo = Math.max(stats.bestCombo, stats.combo);
   noteCombo(world);
-  emit(world, { type: 'harvest', foeId: foe.id, kind: foe.kind, x: foe.pos.x, z: foe.pos.z, value: foe.value });
+  // A thief pays back exactly what it took, on top of its own value.
+  const stolen = foe.stolen;
+  const total = foe.value + stolen;
+  emit(world, { type: 'harvest', foeId: foe.id, kind: foe.kind, x: foe.pos.x, z: foe.pos.z, value: total });
   recordMoment(world, 'harvest', foe.pos.x, foe.pos.z);
   if (foe.kind === 'boss') {
     recordMoment(world, 'bossDown', foe.pos.x, foe.pos.z);
     emitHeadline(world, 'HARVEST', foe.pos.x, foe.pos.z, fieldNow(world));
   }
-
-  const count = foe.practice ? 2 : Math.max(1, Math.min(8, Math.ceil(foe.value / 12)));
-  const share = Math.floor(foe.value / count);
-  let rest = foe.value - share * count;
-  for (let i = 0; i < count; i++) {
-    const value = share + (rest > 0 ? 1 : 0);
-    if (rest > 0) rest--;
-    world.orbs.push({
-      id: allocId(world),
-      from: { x: foe.pos.x, z: foe.pos.z },
-      heroId: hero.id,
-      t: -i * 0.07,
-      value,
-    });
+  burstOrbs(world, foe.pos, hero.id, total, foe.practice ? 2 : orbCount(total));
+  if (stolen > 0) {
+    foe.stolen = 0;
+    world.combat.recovered += stolen;
+    world.round.codeRecovered += stolen;
+    emit(world, { type: 'recover', foeId: foe.id, heroId: hero.id, value: stolen, x: foe.pos.x, z: foe.pos.z, flee: false });
   }
 }
 
