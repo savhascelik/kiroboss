@@ -1,51 +1,49 @@
 import type { Hero } from '@kiro-boss/game-engine';
 import { STYLES } from '@kiro-boss/game-engine';
+import { weaponForStyle, type Technique } from '@kiro-boss/protocol';
 import * as THREE from 'three';
 import type { Trail } from '../fx/trail.js';
-import { HERO_LOOKS, spiritLook, type HeroLook } from '../palette.js';
+import { heroLook, type HeroLook } from '../palette.js';
 import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
 import { heroMaterial, type HeroMaterial } from './hero-material.js';
-import { bladePose } from './blade-pose.js';
 import { HeroLabel } from './label.js';
+import { weaponPose } from './weapon-pose.js';
+import { WeaponView } from './weapon-view.js';
 import { jitter, rand } from '../fx/random.js';
-
 const AFTERIMAGES = 5;
-/** Online spirits and duel sides wear their chosen color; everyone else the look of their role. */
-function lookFor(hero: Hero): HeroLook {
-  if (!hero.spirit) return HERO_LOOKS[hero.role];
-  const look = spiritLook(hero.spirit);
-  return hero.role === 'main' ? { ...look, scale: HERO_LOOKS.main.scale } : look;
+/** What the hero is swinging at, derived from the snapshot (the target foe's tool category). */
+export interface StrikeCue {
+  technique: Technique;
+  /** Step within the three-hit combo: 0, 1, then 2 = finisher. */
+  combo: number;
+  targetDistance: number;
 }
-
 /** Visual for one hero. Reads the hero's simulated state; owns only cosmetic motion. */
 export class HeroView {
   readonly group = new THREE.Group();
   readonly look: HeroLook;
   private readonly inner = new THREE.Group();
-  private readonly pivot = new THREE.Group();
-  private readonly blade: THREE.Mesh;
+  private readonly weapon: WeaponView;
   private readonly eyes: THREE.Mesh[] = [];
   private readonly glow: THREE.Sprite;
   private readonly shadow: THREE.Mesh;
   private readonly mat: HeroMaterial;
-  private readonly bladeMat: THREE.MeshBasicMaterial;
   private readonly trail: Trail;
   private readonly ghosts: Array<{ mesh: THREE.Mesh; t: number }> = [];
   private readonly label: HeroLabel | null;
+  private folder: HeroLabel | null = null;
   private facing = 0;
   private height = 0.3;
   private stretch = 0;
   private pulse = 0;
   private ghostClock = 0;
   private readonly center = new THREE.Vector3();
-
   constructor(private readonly ctx: ActorContext, hero: Hero) {
-    this.look = lookFor(hero);
+    this.look = heroLook(hero);
     const { assets, scene } = ctx;
     this.mat = heroMaterial(this.look.body, this.look.rim);
     const body = new THREE.Mesh(assets.heroBody, this.mat.material);
     this.inner.add(body);
-
     const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x120e1c, roughness: 0.15, clearcoat: 1 });
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(assets.heroEye, eyeMat);
@@ -54,25 +52,15 @@ export class HeroView {
       this.eyes.push(eye);
       this.inner.add(eye);
     }
-
-    this.bladeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(this.look.blade).multiplyScalar(1.6), toneMapped: false });
-    this.blade = new THREE.Mesh(assets.blade, this.bladeMat);
-    this.blade.rotation.x = Math.PI / 2;
-    this.blade.position.z = 0.52;
-    this.pivot.position.y = 0.55;
-    this.pivot.add(this.blade);
-    this.inner.add(this.pivot);
-
+    this.weapon = new WeaponView(ctx, this.inner, weaponForStyle(hero.style), this.look.blade, this.look.trail);
     this.glow = glowSprite(assets, this.look.rim, 0.2);
     this.glow.position.set(0, 0.6, -0.05);
     this.glow.scale.setScalar(2.2);
     this.inner.add(this.glow);
-
     this.group.add(this.inner);
     this.shadow = blobShadow(assets);
     scene.add(this.group, this.shadow);
     this.trail = ctx.makeTrail(this.look.trail);
-
     for (let i = 0; i < AFTERIMAGES; i++) {
       const ghostMat = new THREE.MeshBasicMaterial({
         color: this.look.trail,
@@ -89,11 +77,9 @@ export class HeroView {
     this.facing = hero.facing;
     this.label = hero.label ? new HeroLabel(scene, hero.label, this.look.rim) : null;
   }
-
   flash(amount = 1): void {
     this.pulse = Math.max(this.pulse, amount);
   }
-
   private spawnGhost(): void {
     const ghost = this.ghosts.find((g) => g.t >= 1) ?? this.ghosts[0]!;
     ghost.t = 0;
@@ -101,16 +87,19 @@ export class HeroView {
     this.inner.updateWorldMatrix(true, false);
     this.inner.matrixWorld.decompose(ghost.mesh.position, ghost.mesh.quaternion, ghost.mesh.scale);
   }
-
-  update(hero: Hero, dt: number, now: number, camera: THREE.Camera, running: boolean): void {
+  /** The folder name under the spirit; rebuilt when the session reports its folder later. */
+  private syncFolder(text: string | null): void {
+    if ((this.folder?.text ?? null) === text) return;
+    this.folder?.dispose();
+    this.folder = text ? new HeroLabel(this.ctx.scene, text, this.look.rim, { size: 0.2, opacity: 0.55 }) : null;
+  }
+  update(hero: Hero, cue: StrikeCue, dt: number, now: number, camera: THREE.Camera, running: boolean): void {
     const speed = Math.hypot(hero.vel.x, hero.vel.z);
     const dashing = hero.action === 'dash';
     const resting = hero.action === 'rest' || !running;
-
     this.facing = dampAngle(this.facing, hero.facing, dashing ? 30 : 12, dt);
     this.group.position.set(hero.pos.x, 0, hero.pos.z);
     this.group.rotation.y = this.facing;
-
     const bob = Math.sin(now * (resting ? 1.3 : 2.4) + hero.id) * (resting ? 0.035 : 0.06);
     this.height = damp(this.height, resting ? 0.12 : 0.3, 3, dt);
     this.inner.position.y = this.height + bob;
@@ -119,42 +108,47 @@ export class HeroView {
     this.inner.rotation.x = damp(this.inner.rotation.x, lean, 10, dt);
     const wobble = hero.action === 'stagger' ? Math.sin(now * 30) * 0.2 * (1 - hero.actionT / 0.55) : 0;
     this.inner.rotation.z = wobble;
-
     const presence = easeOutBack(hero.presence) * this.look.scale;
     const s = this.stretch;
     this.inner.scale.set(presence * (1 - 0.16 * s), presence * (1 - 0.1 * s), presence * (1 + 0.5 * s));
-
     const blink = (now + hero.id * 1.7) % 4.2 < 0.12 ? 0.15 : 1;
     const eyeOpen = resting ? 0.22 : blink;
     for (const eye of this.eyes) eye.scale.y = damp(eye.scale.y, eyeOpen, 18, dt);
-
-    const style = STYLES[hero.style];
-    const p = hero.action === 'strike' ? Math.min(1, hero.actionT / style.swing) : -1;
-    const pose = bladePose(hero.style, p, hero.strikes, now, resting);
-    this.pivot.rotation.y = damp(this.pivot.rotation.y, pose.yaw, p >= 0 ? 60 : 8, dt);
-    this.pivot.rotation.x = damp(this.pivot.rotation.x, pose.pitch, p >= 0 ? 60 : 8, dt);
-    this.blade.position.z = damp(this.blade.position.z, pose.reach, 40, dt);
-
+    const family = weaponForStyle(hero.style);
+    const striking = hero.action === 'strike';
+    const p = striking ? Math.min(1, hero.actionT / STYLES[hero.style].swing) : -1;
     this.pulse = Math.max(0, this.pulse - dt * 2.5);
     const empowered = hero.empowered > 0 ? 1 : 0;
+    this.weapon.update({
+      weapon: family,
+      pose: weaponPose(family, cue.technique, cue.combo, p, hero.strikes, now, resting),
+      striking,
+      progress: Math.max(0, p),
+      technique: cue.technique,
+      targetDistance: cue.targetDistance,
+      peak: empowered > 0,
+      pulse: this.pulse,
+      dt,
+      now,
+      camera,
+      presence: hero.presence,
+    });
     this.mat.uniforms.uTime.value = now;
     this.mat.uniforms.uRimStrength.value = (resting ? 0.6 : 1) + empowered * 0.9 + this.pulse;
     this.mat.uniforms.uFlash.value = this.pulse * 0.25;
     this.mat.uniforms.uWave.value = resting ? 0.4 : 1 + s;
     const glowOpacity = (resting ? 0.1 : 0.16) + empowered * 0.18 + this.pulse * 0.3;
     this.glow.material.opacity = glowOpacity * hero.presence;
-    this.bladeMat.color.set(this.look.blade).multiplyScalar(1.4 + empowered * 1.2 + this.pulse);
-
     this.shadow.position.set(hero.pos.x, 0.02, hero.pos.z);
     this.shadow.scale.setScalar(1.3 * presence * (1 - this.height * 0.6));
-
     this.inner.getWorldPosition(this.center);
     this.center.y += 0.5 * presence;
     const width = dashing ? 0.34 : Math.min(0.16, speed * 0.025);
     this.trail.push(this.center, now, width * presence);
     this.trail.update(camera, now);
     this.label?.update(hero.pos.x, this.inner.position.y + 1.45 * presence, hero.pos.z, camera, hero.presence);
-
+    this.syncFolder(hero.folder);
+    this.folder?.update(hero.pos.x, 0.08, hero.pos.z, camera, hero.presence);
     this.ghostClock += dt;
     if (dashing && this.ghostClock > 0.03) {
       this.ghostClock = 0;
@@ -166,7 +160,6 @@ export class HeroView {
       (ghost.mesh.material as THREE.MeshBasicMaterial).opacity = 0.35 * (1 - ghost.t);
       ghost.mesh.visible = ghost.t < 1;
     }
-
     if (empowered && Math.sin(now * 40 + hero.id) > 0.85) {
       this.ctx.glow.emit({
         x: this.center.x + jitter(1) * 0.7,
@@ -180,14 +173,14 @@ export class HeroView {
       });
     }
   }
-
   dispose(): void {
     this.group.removeFromParent();
     this.shadow.removeFromParent();
     this.trail.dispose();
     this.label?.dispose();
+    this.folder?.dispose();
+    this.weapon.dispose();
     for (const ghost of this.ghosts) ghost.mesh.removeFromParent();
     this.mat.material.dispose();
-    this.bladeMat.dispose();
   }
 }

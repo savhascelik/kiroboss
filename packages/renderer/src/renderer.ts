@@ -11,6 +11,7 @@ import { Trail } from './fx/trail.js';
 import type { PerformanceProfile } from './pacing.js';
 import { createPost, type Post } from './post.js';
 import type { GroundPoint, RendererListener, RendererOptions } from './types.js';
+import { SceneWords } from './words/scene-words.js';
 import { Atmosphere } from './world/atmosphere.js';
 import { createEnvironment, type Environment } from './world/environment.js';
 import { PumpkinField, type Avoider } from './world/field.js';
@@ -36,17 +37,20 @@ export class BossRenderer {
   private readonly orbs: OrbView;
   private readonly actors: ActorSync;
   private readonly director: FxDirector;
+  private readonly words: SceneWords;
   private post: Post | null = null;
+  /** Real seconds drawn so far. */
   private clock = 0;
+  /** Scene seconds: real time slowed by the camera director's slow motion. */
+  private sceneClock = 0;
+  private maxPixelRatio: number;
   private readonly avoid: Avoider[] = [];
   private world: World | null = null;
   private readonly probe = new THREE.Vector3();
-  private whispers = true;
-  private performance: PerformanceProfile | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, options: RendererOptions = {}, listener: RendererListener = {}) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 1.75));
+    this.maxPixelRatio = options.maxPixelRatio ?? 1.75;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.15;
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -61,7 +65,7 @@ export class BossRenderer {
     this.dust = new ParticleSystem(this.scene, 1600, false);
     this.strikes = new StrikeFx(this.scene);
     this.orbs = new OrbView(this.scene, this.glow);
-
+    this.words = new SceneWords(this.scene);
     const ctx: ActorContext = {
       scene: this.scene,
       assets: createAssets(),
@@ -78,16 +82,23 @@ export class BossRenderer {
       heroColor: (id) => this.actors.heroLook(id),
       flashHero: (id, amount) => this.actors.flashHero(id, amount),
       listener,
+      notice: (world, fx) => {
+        this.rig.notice(world, fx, this.clock);
+        this.words.notice(fx, this.rig.camera);
+      },
     });
-    if (options.quality !== 'low') this.post = createPost(this.gl, this.scene, this.rig.camera);
+    if (options.quality !== 'low') this.post = createPost(this.gl, this.scene, this.rig.camera, options.bloom ?? true);
     this.resize();
   }
 
+  /** Re-reads the canvas size and devicePixelRatio (the view may have moved to a screen with other scaling). */
   resize(): void {
     const width = Math.max(1, this.canvas.clientWidth);
     const height = Math.max(1, this.canvas.clientHeight);
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio));
     this.gl.setSize(width, height, false);
     this.rig.setAspect(width / height);
+    this.words.setAspect(width / height);
     this.post?.setSize(width, height);
     const px = height * this.gl.getPixelRatio();
     this.glow.setViewport(px, FOV);
@@ -99,40 +110,43 @@ export class BossRenderer {
     const step = Math.min(dt, 0.1);
     this.clock += step;
     const now = this.clock;
-
+    // Slow motion slows the scene's own motion; the camera and the words keep real time.
+    const slow = step * this.rig.timeScale(now);
+    this.sceneClock += slow;
+    const scene = this.sceneClock;
     if (this.world !== world) {
-      // A different World (a duel starting or ending): rebuild the views and skip its old effects.
+      // A different World (a duel, a replay, or back to the field): rebuild the views and skip its old effects.
       if (this.world) {
         this.actors.reset();
         this.director.reset(world.fxSeq);
         this.rig.reset();
+        this.words.reset();
       }
       this.world = world;
     }
-    this.actors.sync(world, step, now, this.rig.camera);
+    this.actors.sync(world, slow, scene, this.rig.camera);
     this.director.consume(world);
     this.rig.update(world, step, now);
     const focus = this.rig.focus;
-
     this.avoid.length = 0;
     for (const hero of world.heroes) this.avoid.push({ x: hero.pos.x, z: hero.pos.z, r: 1.1 });
     for (const foe of world.foes) this.avoid.push({ x: foe.pos.x, z: foe.pos.z, r: foe.kind === 'boss' ? 3.4 : 1.4 });
     const lead = leadHero(world);
     const center = lead ? new THREE.Vector3(lead.pos.x, 0, lead.pos.z) : focus;
-
     this.env.update(this.rig.camera.position);
     this.ground.follow(center);
-    this.field.update(center, this.avoid, step, now);
+    this.field.update(center, this.avoid, slow, scene);
     this.litter.update(center);
     this.atmosphere.update(focus, now);
-    this.orbs.update(world, now);
-    // Effects keep real time, so a paused world still lets sparks settle gracefully.
-    this.glow.update(step);
-    this.dust.update(step);
-    this.strikes.update(step);
-
+    this.orbs.update(world, scene);
+    // Effects keep running while the world rests, so sparks settle gracefully after Stop.
+    this.glow.update(slow);
+    this.dust.update(slow);
+    this.strikes.update(slow);
+    this.words.update(step);
     if (this.post) this.post.render(now);
     else this.gl.render(this.scene, this.rig.camera);
+    this.words.render(this.gl);
   }
 
   /** Ground point under a client-space pointer position, for player commands. */
@@ -164,21 +178,27 @@ export class BossRenderer {
     }
     return best;
   }
-  /** Shows or hides the whisper words. */
+
+  /** Shows or hides the whisper words next to new pumpkins. */
   setWhispers(on: boolean): void {
-    this.whispers = on;
+    this.words.setWhispers(on);
   }
 
+  /** Applies a performance profile: bloom on or off and the pixel-ratio cap. */
   setPerformance(profile: PerformanceProfile): void {
-    this.performance = profile;
+    this.maxPixelRatio = profile.maxPixelRatio;
+    if (this.post) this.post.setBloom(profile.bloom);
+    else if (profile.bloom) this.post = createPost(this.gl, this.scene, this.rig.camera, true);
+    this.resize();
   }
 
-  /** Slow-motion factor of the current shot; callers multiply the shown sim's dt by it. */
+  /** Slow-motion factor of the current shot; callers multiply the shown local sim's dt by it. */
   get timeScale(): number {
-    return 1;
+    return this.rig.timeScale(this.clock);
   }
 
   dispose(): void {
+    this.words.dispose();
     this.post?.dispose();
     this.gl.dispose();
   }

@@ -1,7 +1,7 @@
 /** The two synth voices the sound board offers: a pitched tone and a filtered noise sweep. */
 export interface Voice {
   tone(freq: number, end: number, dur: number, gain: number, type?: OscillatorType, delay?: number): void;
-  hiss(from: number, to: number, dur: number, gain: number, type?: BiquadFilterType): void;
+  hiss(from: number, to: number, dur: number, gain: number, type?: BiquadFilterType, delay?: number): void;
 }
 /** UI moments that have their own synthesized cue. */
 export type SoundCue = 'duelStart' | 'duelWin' | 'duelLose' | 'invite';

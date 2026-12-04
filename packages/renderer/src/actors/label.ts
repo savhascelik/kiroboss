@@ -6,6 +6,12 @@ const FONT = `500 ${FONT_PX}px ui-sans-serif, system-ui, -apple-system, 'Segoe U
 /** Labels are fully visible up to NEAR world units from the camera and gone at FAR. */
 const NEAR = 16;
 const FAR = 34;
+export interface LabelOptions {
+  /** Text height in world units. */
+  size?: number;
+  /** Peak opacity, 0..1. */
+  opacity?: number;
+}
 function labelTexture(text: string, accent: number): { texture: THREE.CanvasTexture; aspect: number } {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
@@ -29,15 +35,17 @@ function labelTexture(text: string, accent: number): { texture: THREE.CanvasText
   texture.minFilter = THREE.LinearFilter;
   return { texture, aspect: width / height };
 }
-/** A plain text label above a hero (`@handle`), fading with distance from the camera. */
+/** A plain text label near a hero (`@handle` above, folder name below), fading with distance from the camera. */
 export class HeroLabel {
   readonly sprite: THREE.Sprite;
   private readonly material: THREE.SpriteMaterial;
   private readonly texture: THREE.CanvasTexture;
   private readonly at = new THREE.Vector3();
-  constructor(scene: THREE.Scene, readonly text: string, accent: number) {
+  private readonly peak: number;
+  constructor(scene: THREE.Scene, readonly text: string, accent: number, options: LabelOptions = {}) {
     const { texture, aspect } = labelTexture(text, accent);
     this.texture = texture;
+    this.peak = options.opacity ?? 0.9;
     this.material = new THREE.SpriteMaterial({
       map: texture,
       transparent: true,
@@ -48,7 +56,8 @@ export class HeroLabel {
     // Kept below the bloom threshold so the text stays crisp instead of glowing.
     this.material.color.setScalar(0.8);
     this.sprite = new THREE.Sprite(this.material);
-    this.sprite.scale.set(HEIGHT * (FONT_PX + 18) / FONT_PX * aspect, HEIGHT * (FONT_PX + 18) / FONT_PX, 1);
+    const h = ((options.size ?? HEIGHT) * (FONT_PX + 18)) / FONT_PX;
+    this.sprite.scale.set(h * aspect, h, 1);
     this.sprite.renderOrder = 30;
     scene.add(this.sprite);
   }
@@ -57,7 +66,7 @@ export class HeroLabel {
     this.sprite.position.copy(this.at);
     const d = camera.position.distanceTo(this.at);
     const fade = Math.min(1, Math.max(0, (FAR - d) / (FAR - NEAR)));
-    this.material.opacity = 0.9 * fade * Math.min(1, presence);
+    this.material.opacity = this.peak * fade * Math.min(1, presence);
     this.sprite.visible = this.material.opacity > 0.01;
   }
   dispose(): void {

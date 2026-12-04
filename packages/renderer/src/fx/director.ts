@@ -1,10 +1,12 @@
-import { BOSS_SLAM_RADIUS, NOVA_RADIUS, STYLES, type FxEvent, type World } from '@kiro-boss/game-engine';
+import { BOSS_SLAM_RADIUS, NOVA_RADIUS, type FxEvent, type World } from '@kiro-boss/game-engine';
 import { PALETTE } from '../palette.js';
 import type { RendererListener } from '../types.js';
 import type { ParticleSystem } from './particles.js';
 import { jitter, rand } from './random.js';
 import type { StrikeFx } from './strikes.js';
-import { playCharge, playClash, playContribution, type Burst } from './duel-fx.js';
+import { playCharge, playClash, playContribution, playKnockout, playWeaponClash, type Burst } from './duel-fx.js';
+import { playStrike } from './techniques.js';
+import { playPeakAttack, playWeaponShift } from './weapon-fx.js';
 
 export interface DirectorTargets {
   glow: ParticleSystem;
@@ -14,6 +16,8 @@ export interface DirectorTargets {
   heroColor(heroId: number): { blade: number; rim: number } | null;
   flashHero(heroId: number, amount: number): void;
   listener: RendererListener;
+  /** Sees every effect first: the camera director and the word layers listen here. */
+  notice(world: World, fx: FxEvent): void;
 }
 
 /** Turns the engine's effect log into particles, swooshes, shakes and sound cues. */
@@ -30,6 +34,7 @@ export class FxDirector {
     for (const record of world.fx) {
       if (record.seq <= this.lastSeq) continue;
       this.lastSeq = record.seq;
+      this.t.notice(world, record.fx);
       this.play(world, record.fx);
     }
   }
@@ -57,34 +62,8 @@ export class FxDirector {
   private play(world: World, fx: FxEvent): void {
     const { glow, dust, strikes } = this.t;
     switch (fx.type) {
-      case 'strike': {
-        const hero = world.heroes.find((h) => h.id === fx.heroId);
-        const color = this.t.heroColor(fx.heroId)?.blade ?? PALETTE.frost;
-        const hx = hero?.pos.x ?? fx.x;
-        const hz = hero?.pos.z ?? fx.z;
-        const mirror = (hero?.strikes ?? 0) % 2 === 1;
-        if (fx.style === 'blade') strikes.arc(hx, 0.85, hz, fx.facing, color, 1.45, mirror ? 0.25 : -0.25, mirror);
-        if (fx.style === 'swift') {
-          strikes.arc(hx, 0.8, hz, fx.facing, color, 1.15, 0.45, false);
-          strikes.arc(hx, 0.95, hz, fx.facing, 0xffffff, 1.0, -0.45, true);
-        }
-        if (fx.style === 'nova') {
-          strikes.ring(fx.x, fx.z, color, STYLES.nova.splash + 0.4, 0.4, 0.06, 0.4);
-          this.burst(glow, fx.x, 0.1, fx.z, 26, 3.5, PALETTE.frostDeep, { up: 2.4, size: 0.14 });
-        }
-        if (fx.style === 'lance') {
-          const len = Math.hypot(fx.x - hx, fx.z - hz) + 0.8;
-          strikes.lance(hx, 0.8, hz, fx.facing, color, len);
-        }
-        strikes.flash(fx.x, 0.9, fx.z, fx.crit ? 0xffffff : color, fx.crit ? 2.2 : 1.1);
-        this.burst(glow, fx.x, 0.9, fx.z, fx.crit ? 30 : 12, fx.crit ? 6 : 4, PALETTE.frost, { size: 0.09 });
-        if (fx.crit) {
-          strikes.ring(fx.x, fx.z, 0xffffff, 1.6, 0.25, 0.9, 0.35);
-          this.t.shake(0.18);
-        }
-        this.t.listener.onFx?.('strike', { style: fx.style, crit: fx.crit });
-        return;
-      }
+      case 'strike':
+        return playStrike(this.t, this.burstFn, world, fx);
       case 'dash':
         this.burst(glow, fx.x, 0.5, fx.z, 10, 2.2, this.t.heroColor(fx.heroId)?.rim ?? PALETTE.frost, { size: 0.12, life: 0.45 });
         this.t.listener.onFx?.('dash', {});
@@ -172,6 +151,20 @@ export class FxDirector {
         return playCharge(this.t, world, fx);
       case 'contribution':
         return playContribution(this.t, this.burstFn, world, fx);
+      case 'weaponShift':
+        return playWeaponShift(this.t, world, fx);
+      case 'weaponClash':
+        return playWeaponClash(this.t, this.burstFn, fx);
+      case 'peakAttack':
+        return playPeakAttack(this.t, this.burstFn, world, fx);
+      case 'knockout':
+        return playKnockout(this.t, this.burstFn, world, fx);
+      case 'headline':
+        this.t.listener.onFx?.('headline', { word: fx.word });
+        return;
+      case 'whisper':
+        // Words are drawn by the word layers; whispers stay silent.
+        return;
       case 'pause':
       case 'resume':
         this.t.listener.onFx?.(fx.type, {});
