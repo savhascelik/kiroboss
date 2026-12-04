@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Phase 2: leaderboard, shared online field and 1v1 duel relay for boss.flownie.com.",
+  "description": "WebSocket arena for boss.flownie.com: shared online field, 1v1 spirit duels and the efficiency leaderboard. Also serves the built showcase.",
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "start": "node dist/server.mjs"
   },
   "dependencies": {

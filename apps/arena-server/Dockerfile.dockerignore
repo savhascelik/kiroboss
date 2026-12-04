@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.agents
+.worktrees
+.kiro/episodes
+*.vsix
+*.log
+apps/arena-server/data
