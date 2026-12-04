@@ -7,6 +7,5 @@ coverage/
 Thumbs.db
 
 # Local agent scratch space. The root .kiro/ folder itself is tracked.
-.kiro/episodes/
 .agents/
 .worktrees/
