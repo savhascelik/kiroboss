@@ -53,7 +53,7 @@ function nova(world: World): boolean {
 }
 
 function plant(world: World, x: number, z: number): boolean {
-  if (world.foes.filter((f) => f.practice && f.phase !== 'dying').length >= MAX_PRACTICE) return false;
+  if (world.foes.filter((f) => f.practice && f.pulsePeer === null && f.roomBossId === null && f.phase !== 'dying').length >= MAX_PRACTICE) return false;
   if (foeAt(world, x, z, 0.6)) return false;
   emit(world, { type: 'seed', x, z });
   return spawnFoe(world, 'sprout', 'other', 0, { at: { x, z }, practice: true }) !== null;

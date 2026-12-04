@@ -8,7 +8,8 @@ export function canBeHit(foe: Foe): boolean {
   return true;
 }
 
-function harvest(world: World, foe: Foe, hero: Hero): void {
+/** Bursts a foe into Code orbs that fly to hero. */
+export function harvestFoe(world: World, foe: Foe, hero: Hero): void {
   foe.phase = 'dying';
   foe.phaseT = 0;
   foe.marked = false;
@@ -36,9 +37,16 @@ function harvest(world: World, foe: Foe, hero: Hero): void {
 
 export function damageFoe(world: World, foe: Foe, amount: number, hero: Hero): void {
   if (!canBeHit(foe)) return;
+  if (foe.roomBossId !== null) {
+    // Shared room boss: the server owns its HP. Only local heroes' damage is reported.
+    if (hero.peerId !== null) return;
+    world.roomHits[foe.roomBossId] = (world.roomHits[foe.roomBossId] ?? 0) + amount;
+    foe.hitFlash = 1;
+    return;
+  }
   foe.hp -= amount;
   foe.hitFlash = 1;
-  if (foe.hp <= 0) harvest(world, foe, hero);
+  if (foe.hp <= 0) harvestFoe(world, foe, hero);
 }
 
 /** Lands the hero's current swing on its target, with splash for wide styles. */

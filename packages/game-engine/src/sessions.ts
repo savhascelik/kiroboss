@@ -26,7 +26,7 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
     id: allocId(world),
     sessionId: event.sessionId,
     role,
-    style: strikeStyleForModel(event.model),
+    style: strikeStyleForModel(event.model ?? (event.origin === 'other' ? null : world.model)),
     pos,
     vel: { x: 0, z: 0 },
     facing: 0,
@@ -47,6 +47,10 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
   return hero;
 }
 
+/** Heroes that follow this window's active model: the main hero and its Crew. */
+export function followsLocalModel(hero: Hero): boolean {
+  return hero.peerId === null && (hero.role === 'main' || hero.role === 'crew');
+}
 export function markSessionActive(world: World, sessionId: string): void {
   if (!world.activeSessions.includes(sessionId)) world.activeSessions.push(sessionId);
   if (!world.running) {

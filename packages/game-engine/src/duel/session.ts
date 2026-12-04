@@ -1,5 +1,4 @@
 import {
-  DUEL_RULES,
   GHOST_COLOR,
   GHOST_HANDLE,
   GHOST_NAME,
@@ -10,9 +9,11 @@ import {
   type DuelStartMessage,
   type OnlineColor,
 } from '@kiro-boss/protocol';
+import { TICK } from '../tuning.js';
 import type { World } from '../types.js';
-import { createWorld } from '../world.js';
-
+import { RemoteDuel } from './mirror.js';
+import { DuelProjection } from './project.js';
+import { DuelSim } from './sim.js';
 export interface DuelHud {
   countdown: number;
   timeLeft: number;
@@ -21,7 +22,6 @@ export interface DuelHud {
   you: DuelSide;
   opponent: { handle: string; name: string; color: OnlineColor; ghost: boolean };
 }
-
 /** A running duel as the field view sees it: a World to draw plus a small HUD. */
 export interface DuelSession {
   readonly duelId: string;
@@ -35,46 +35,49 @@ export interface DuelSession {
   /** Remote end message. */
   finish(result: DuelResult): void;
 }
-
-/** Placeholder session: a fresh world and a full-HP HUD. The game track replaces it. */
-function placeholder(duelId: string, seed: number, you: DuelSide, opponent: DuelHud['opponent']): DuelSession {
-  let result: DuelResult | null = null;
-  return {
-    duelId,
-    world: createWorld(seed),
-    hud: {
-      countdown: DUEL_RULES.countdownSeconds,
-      timeLeft: DUEL_RULES.roundSeconds,
-      hp: [DUEL_RULES.maxHp, DUEL_RULES.maxHp],
-      charge: [0, 0],
-      you,
-      opponent,
-    },
-    get result() {
-      return result;
-    },
-    input() {},
-    advance() {},
-    applySnapshot() {},
-    finish(r: DuelResult) {
-      result = r;
-    },
-  };
+/** Runs DuelSim locally at a fixed 60 Hz with the Duel Champion Ghost on side 1. */
+class GhostDuel implements DuelSession {
+  readonly duelId: string;
+  private readonly sim: DuelSim;
+  private readonly view: DuelProjection;
+  private accumulator = 0;
+  constructor(seed: number) {
+    this.duelId = `dlocal${seed >>> 0}`;
+    this.sim = new DuelSim({ seed, ghost: 1 });
+    this.view = new DuelProjection(seed, 0, { handle: GHOST_HANDLE, name: GHOST_NAME, color: GHOST_COLOR, ghost: true });
+    this.view.apply(this.sim.snapshot());
+  }
+  get world(): World {
+    return this.view.world;
+  }
+  get hud(): DuelHud {
+    return this.view.hud;
+  }
+  get result(): DuelResult | null {
+    return this.sim.result;
+  }
+  input(input: DuelInput): void {
+    this.sim.input(0, input);
+  }
+  advance(dt: number): void {
+    this.accumulator += Math.min(Math.max(dt, 0), 0.25);
+    let ticked = false;
+    while (this.accumulator >= TICK) {
+      this.accumulator -= TICK;
+      this.sim.tick();
+      ticked = true;
+    }
+    if (ticked) this.view.apply(this.sim.snapshot());
+    this.view.step(dt);
+  }
+  applySnapshot(): void {}
+  finish(): void {}
 }
-
 /** Local duel against the Duel Champion Ghost (side 1), with zero wait and zero network. */
 export function createGhostDuel(seed: number): DuelSession {
-  return placeholder(`dlocal${seed >>> 0}`, seed, 0, { handle: GHOST_HANDLE, name: GHOST_NAME, color: GHOST_COLOR, ghost: true });
+  return new GhostDuel(seed);
 }
-
 /** Mirrors a server-run duel: applies snapshots and sends this side's inputs. */
-export function createRemoteDuel(start: DuelStartMessage, _send: (input: DuelInput) => void): DuelSession {
-  const o = start.opponent;
-  const ghost = o.kind === 'ghost';
-  return placeholder(start.duelId, start.seed, start.you, {
-    handle: o.handle,
-    name: ghost ? GHOST_NAME : o.handle,
-    color: o.color,
-    ghost,
-  });
+export function createRemoteDuel(start: DuelStartMessage, send: (input: DuelInput) => void): DuelSession {
+  return new RemoteDuel(start, send);
 }

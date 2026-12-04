@@ -42,12 +42,14 @@ export function spawnFoe(
   const practice = options.practice === true;
   const living = world.foes.filter((f) => f.phase !== 'dying');
   if (living.length >= MAX_FOES && kind !== 'boss') {
-    const host = living.find((f) => !f.practice);
-    if (host && !practice) {
+    if (practice) return null;
+    const host = living.find((f) => !f.practice && f.roomBossId === null);
+    if (host) {
       host.value += value;
       world.stats.pendingCode += value;
+      return null;
     }
-    return null;
+    // A field full of zero-value pumpkins must never swallow real Code: grow anyway.
   }
   const spec = FOES[kind];
   const pos = options.at ?? pickSpot(world, kind);
@@ -73,11 +75,12 @@ export function spawnFoe(
   };
   world.foes.push(foe);
   if (!practice) world.stats.pendingCode += foe.value;
-  if (kind === 'boss') world.stats.bosses += 1;
+  if (kind === 'boss' && !practice) world.stats.bosses += 1;
   emit(world, { type: 'spawn', foeId: foe.id, kind, x: pos.x, z: pos.z });
   return foe;
 }
 
+/** A local boss is alive. Shared room bosses do not count, so they never change when local Code rises. */
 export function hasLivingBoss(world: World): boolean {
-  return world.foes.some((f) => f.kind === 'boss' && f.phase !== 'dying');
+  return world.foes.some((f) => f.kind === 'boss' && f.phase !== 'dying' && f.roomBossId === null);
 }

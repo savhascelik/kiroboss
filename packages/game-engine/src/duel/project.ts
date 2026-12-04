@@ -1,0 +1,216 @@
+import {
+  DUEL_RULES,
+  type DuelAction,
+  type DuelSide,
+  type DuelSnapshot,
+  type DuelSpiritSnap,
+} from '@kiro-boss/protocol';
+import { hashString } from '../rng.js';
+import { FOES, STYLES } from '../tuning.js';
+import type { Foe, Hero, HeroAction, World } from '../types.js';
+import { allocId, createWorld, emit, trimFx } from '../world.js';
+import type { DuelHud } from './session.js';
+/** How fast drawn spirits close the gap to the latest snapshot (per second). */
+const FOLLOW_RATE = 14;
+/** Farther than this and the spirit jumps instead of gliding (a missed snapshot burst). */
+const SNAP_DISTANCE = 6;
+const ACTIONS: Record<DuelAction, HeroAction> = {
+  idle: 'idle',
+  run: 'run',
+  dash: 'dash',
+  strike: 'strike',
+  frost: 'strike',
+  stagger: 'stagger',
+  frozen: 'stagger',
+};
+interface SideView {
+  hero: Hero;
+  /** Seconds into the current swing, or -1. */
+  swing: number;
+  last: DuelSpiritSnap | null;
+}
+function makeHero(world: World, side: DuelSide, local: boolean, opponent: DuelHud['opponent']): Hero {
+  const x = side === 0 ? -DUEL_RULES.startX : DUEL_RULES.startX;
+  return {
+    id: allocId(world),
+    sessionId: local ? 'duel:you' : 'duel:opponent',
+    role: local ? 'main' : 'window',
+    style: 'blade',
+    pos: { x, z: 0 },
+    vel: { x: 0, z: 0 },
+    facing: side === 0 ? Math.PI / 2 : -Math.PI / 2,
+    action: 'idle',
+    actionT: 0,
+    dashCooldown: 0,
+    targetId: null,
+    empowered: 0,
+    strikes: 0,
+    hitDone: true,
+    presence: 1,
+    spirit: local ? 'pearl' : opponent.color,
+    label: local ? null : opponent.ghost ? opponent.name : `@${opponent.handle}`,
+    peerId: null,
+  };
+}
+/**
+ * Projects duel snapshots into a World the field renderer can draw: the local
+ * side is a pearl spirit (role main), the opponent a colored one, duel pumpkins
+ * are zero-value sprouts, and duel effects become clash, charge, harvest and dash.
+ */
+export class DuelProjection {
+  readonly world: World;
+  readonly hud: DuelHud;
+  private readonly sides: [SideView, SideView];
+  private readonly pumpkins = new Map<number, Foe>();
+  private target: DuelSnapshot | null = null;
+  constructor(seed: number, you: DuelSide, opponent: DuelHud['opponent']) {
+    this.world = createWorld(seed);
+    this.world.running = true;
+    this.world.timeScale = 1;
+    // Look across the arena: the camera sits behind the local spirit, facing the opponent.
+    this.world.march = you === 0 ? Math.PI / 2 : -Math.PI / 2;
+    const a = makeHero(this.world, 0, you === 0, opponent);
+    const b = makeHero(this.world, 1, you === 1, opponent);
+    this.world.heroes.push(you === 0 ? a : b, you === 0 ? b : a);
+    this.sides = [
+      { hero: a, swing: -1, last: null },
+      { hero: b, swing: -1, last: null },
+    ];
+    this.hud = {
+      countdown: DUEL_RULES.countdownSeconds,
+      timeLeft: DUEL_RULES.roundSeconds,
+      hp: [DUEL_RULES.maxHp, DUEL_RULES.maxHp],
+      charge: [0, 0],
+      you,
+      opponent,
+    };
+  }
+  heroFor(side: DuelSide): Hero {
+    return this.sides[side].hero;
+  }
+  /** Takes the latest snapshot: HUD, pumpkins and effects now; positions glide in `step`. */
+  apply(snapshot: DuelSnapshot): void {
+    this.target = snapshot;
+    const hud = this.hud;
+    hud.countdown = snapshot.countdown;
+    hud.timeLeft = snapshot.timeLeft;
+    hud.hp = [snapshot.spirits[0].hp, snapshot.spirits[1].hp];
+    hud.charge = [snapshot.spirits[0].charge, snapshot.spirits[1].charge];
+    for (const side of [0, 1] as const) this.applySide(side, snapshot.spirits[side]);
+    this.applyPumpkins(snapshot);
+    for (const fx of snapshot.fx) {
+      if (fx.kind === 'dash') {
+        const hero = this.heroFor(fx.by);
+        emit(this.world, { type: 'dash', heroId: hero.id, x: hero.pos.x, z: hero.pos.z, facing: hero.facing });
+      } else if (fx.kind === 'hit') {
+        const from = this.heroFor(fx.from);
+        const to = this.heroFor(fx.from === 0 ? 1 : 0);
+        const facing = Math.atan2(to.pos.x - from.pos.x, to.pos.z - from.pos.z);
+        emit(this.world, { type: 'clash', heroId: from.id, targetId: to.id, x: to.pos.x, z: to.pos.z, facing, damage: fx.damage, frost: fx.frost });
+      }
+    }
+  }
+  private applySide(side: DuelSide, snap: DuelSpiritSnap): void {
+    const view = this.sides[side];
+    const prev = view.last;
+    const attacking = snap.action === 'strike' || snap.action === 'frost';
+    if (attacking && (!prev || (prev.action !== 'strike' && prev.action !== 'frost'))) {
+      view.swing = 0;
+      view.hero.strikes += 1;
+    }
+    if (prev && snap.charge > prev.charge) {
+      emit(this.world, { type: 'charge', heroId: view.hero.id, charge: snap.charge });
+    }
+    if (prev && (snap.action === 'stagger' || snap.action === 'frozen') && prev.action !== snap.action) view.hero.actionT = 0;
+    view.hero.empowered = snap.charge;
+    view.last = snap;
+  }
+  private applyPumpkins(snapshot: DuelSnapshot): void {
+    const world = this.world;
+    const seen = new Set<number>();
+    for (const p of snapshot.pumpkins) {
+      seen.add(p.id);
+      let foe = this.pumpkins.get(p.id);
+      if (!foe) {
+        if (p.phase === 'cut') continue;
+        foe = {
+          id: allocId(world),
+          kind: 'sprout',
+          category: 'other',
+          pos: { x: p.x, z: p.z },
+          hp: 1,
+          maxHp: 1,
+          phase: p.phase === 'rising' ? 'rising' : 'active',
+          phaseT: 0,
+          age: 0,
+          value: 0,
+          practice: false,
+          marked: false,
+          attackT: Infinity,
+          frozen: 0,
+          look: hashString(`duel-pumpkin-${p.id}`),
+          hitFlash: 0,
+          roomBossId: null,
+          pulsePeer: null,
+        };
+        this.pumpkins.set(p.id, foe);
+        world.foes.push(foe);
+        emit(world, { type: 'spawn', foeId: foe.id, kind: 'sprout', x: p.x, z: p.z });
+        continue;
+      }
+      if (p.phase === 'ripe' && foe.phase === 'rising') {
+        foe.phase = 'active';
+        foe.phaseT = 0;
+      } else if (p.phase === 'cut' && foe.phase !== 'dying') {
+        foe.phase = 'dying';
+        foe.phaseT = 0;
+        foe.hp = 0;
+        emit(world, { type: 'harvest', foeId: foe.id, kind: 'sprout', x: foe.pos.x, z: foe.pos.z, value: 0 });
+      }
+    }
+    for (const [id, foe] of this.pumpkins) {
+      if (seen.has(id) || (foe.phase === 'dying' && foe.phaseT < FOES.sprout.dieTime)) continue;
+      this.pumpkins.delete(id);
+      world.foes = world.foes.filter((f) => f !== foe);
+    }
+  }
+  /** Advances the drawn state by `dt` real seconds. */
+  step(dt: number): void {
+    const world = this.world;
+    world.tick += 1;
+    world.time += dt;
+    const target = this.target;
+    const blend = 1 - Math.exp(-FOLLOW_RATE * dt);
+    for (const side of [0, 1] as const) {
+      const view = this.sides[side];
+      const hero = view.hero;
+      const snap = target?.spirits[side];
+      if (snap) {
+        const ox = hero.pos.x;
+        const oz = hero.pos.z;
+        const far = Math.hypot(snap.x - ox, snap.z - oz) > SNAP_DISTANCE;
+        hero.pos.x = far ? snap.x : ox + (snap.x - ox) * blend;
+        hero.pos.z = far ? snap.z : oz + (snap.z - oz) * blend;
+        hero.vel.x = dt > 0 && !far ? (hero.pos.x - ox) / dt : 0;
+        hero.vel.z = dt > 0 && !far ? (hero.pos.z - oz) / dt : 0;
+        hero.facing = snap.facing;
+      }
+      hero.actionT += dt;
+      if (view.swing >= 0) {
+        hero.action = 'strike';
+        hero.actionT = view.swing;
+        view.swing += dt;
+        if (view.swing >= STYLES[hero.style].swing) view.swing = -1;
+      } else if (snap) {
+        hero.action = ACTIONS[snap.action];
+        if (snap.action === 'frozen') hero.actionT = Math.min(hero.actionT, 0.5);
+      }
+    }
+    for (const foe of world.foes) {
+      foe.age += dt;
+      foe.phaseT += dt;
+      foe.hitFlash = Math.max(0, foe.hitFlash - dt * 5);
+    }
+    trimFx(world);
+  }
+}

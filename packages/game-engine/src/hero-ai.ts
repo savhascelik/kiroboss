@@ -1,4 +1,5 @@
 import { canBeHit, resolveStrike } from './combat.js';
+import { isPresenceHero } from './peers.js';
 import { FOES, HERO, STYLES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
 import { angleTo, distance, emit, leadHero } from './world.js';
@@ -62,6 +63,20 @@ function idle(world: World, hero: Hero, dt: number): void {
   steer(hero, Math.sin(drift), Math.cos(drift), HERO.wanderSpeed, dt);
 }
 
+/** Another open window with no session yet: it rests, and only keeps up with the lead hero. */
+function rest(world: World, hero: Hero, dt: number): void {
+  const lead = leadHero(world);
+  hero.targetId = null;
+  if (world.running && lead && lead !== hero && distance(hero.pos, lead.pos) > 7) {
+    const a = angleTo(hero.pos, lead.pos);
+    hero.action = 'run';
+    hero.facing = turnToward(hero.facing, a, dt * 6);
+    steer(hero, Math.sin(a), Math.cos(a), HERO.runSpeed * 0.7, dt);
+    return;
+  }
+  hero.action = 'rest';
+  steer(hero, 0, 0, 0, dt);
+}
 function chase(world: World, hero: Hero, target: Foe, dt: number): void {
   const gap = distance(hero.pos, target.pos) - FOES[target.kind].radius;
   const aim = angleTo(hero.pos, target.pos);
@@ -134,6 +149,8 @@ export function stepHero(world: World, hero: Hero, dt: number): void {
         hero.vel.x *= 0.25;
         hero.vel.z *= 0.25;
       }
+    } else if (isPresenceHero(hero)) {
+      rest(world, hero, dt);
     } else {
       const target = currentTarget(world, hero) ?? pickTarget(world, hero);
       if (target) {

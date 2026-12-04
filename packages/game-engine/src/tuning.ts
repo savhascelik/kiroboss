@@ -73,3 +73,7 @@ export const EMPOWER_STRIKES = 4;
 export const CODE_PER_LINE = 0.5;
 export const CODE_PER_LINE_CAP = 80;
 export const CODE_PER_COMMIT = 40;
+/** Line Code of one git contribution at Stop: lines x CODE_PER_LINE, capped here, plus CODE_PER_COMMIT each. */
+export const GIT_LINE_CODE_CAP = 400;
+/** Zero-value pumpkins an online spirit's activity pulses keep alive at once. */
+export const PULSES_PER_SPIRIT = 3;
