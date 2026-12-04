@@ -8,6 +8,7 @@ import { GLOW_ALPHA, STRONG_SHAKE } from './fx/feel.js';
 import { OrbView } from './fx/orbs.js';
 import { ParticleSystem } from './fx/particles.js';
 import { StrikeFx } from './fx/strikes.js';
+import { TelegraphView } from './fx/telegraph-view.js';
 import { Trail } from './fx/trail.js';
 import type { PerformanceProfile } from './pacing.js';
 import { createPost, type Post } from './post.js';
@@ -37,6 +38,7 @@ export class BossRenderer {
   private readonly strikes: StrikeFx;
   private readonly orbs: OrbView;
   private readonly actors: ActorSync;
+  private readonly telegraphs: TelegraphView;
   private readonly director: FxDirector;
   private readonly words: SceneWords;
   private post: Post | null = null;
@@ -76,6 +78,7 @@ export class BossRenderer {
       makeTrail: (color) => new Trail(this.scene, color),
     };
     this.actors = new ActorSync(ctx);
+    this.telegraphs = new TelegraphView(this.scene);
     this.director = new FxDirector({
       glow: this.glow,
       dust: this.dust,
@@ -87,6 +90,7 @@ export class BossRenderer {
       heroColor: (id) => this.actors.heroLook(id),
       flashHero: (id, amount) => this.actors.flashHero(id, amount),
       joltFoe: (id, facing, strength) => this.actors.joltFoe(id, facing, strength),
+      attackOf: (id) => this.telegraphs.attackOf(id),
       listener,
       notice: (world, fx) => {
         this.rig.notice(world, fx, this.clock);
@@ -126,10 +130,12 @@ export class BossRenderer {
         this.director.reset(world.fxSeq);
         this.rig.reset();
         this.words.reset();
+        this.telegraphs.reset();
       }
       this.world = world;
     }
     this.actors.sync(world, slow, scene, this.rig.camera);
+    this.telegraphs.sync(world);
     this.director.consume(world);
     this.rig.update(world, step, now);
     const focus = this.rig.focus;

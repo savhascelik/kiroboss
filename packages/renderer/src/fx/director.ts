@@ -1,6 +1,7 @@
-import { BOSS_SLAM_RADIUS, NOVA_RADIUS, type FxEvent, type World } from '@kiro-boss/game-engine';
+import { BOSS_SLAM_RADIUS, NOVA_RADIUS, type FoeAttack, type FxEvent, type World } from '@kiro-boss/game-engine';
 import { PALETTE } from '../palette.js';
 import type { RendererListener } from '../types.js';
+import { playCombatFx } from './combat-fx.js';
 import { glowCount } from './feel.js';
 import type { ParticleSystem } from './particles.js';
 import { jitter, rand } from './random.js';
@@ -18,6 +19,8 @@ export interface DirectorTargets {
   flashHero(heroId: number, amount: number): void;
   /** Knocks a foe view back along a strike: strength 1, more for heavy hits. */
   joltFoe(foeId: number, facing: number, strength: number): void;
+  /** The attack a foe wound up most recently, so its resolution can be drawn in shape. */
+  attackOf(foeId: number): FoeAttack | null;
   listener: RendererListener;
   /** Sees every effect first: the camera director and the word layers listen here. */
   notice(world: World, fx: FxEvent): void;
@@ -163,6 +166,14 @@ export class FxDirector {
         return playPeakAttack(this.t, this.burstFn, world, fx);
       case 'knockout':
         return playKnockout(this.t, this.burstFn, world, fx);
+      case 'telegraph':
+      case 'foeAttack':
+      case 'heroHit':
+      case 'dodge':
+      case 'counter':
+      case 'steal':
+      case 'recover':
+        return playCombatFx(this.t, this.burstFn, world, fx);
       case 'headline':
         this.t.listener.onFx?.('headline', { word: fx.word });
         return;

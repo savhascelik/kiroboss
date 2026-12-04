@@ -1,5 +1,5 @@
 import type { FxDetail, RendererListener } from '../types.js';
-import { playCue, playDuelFx, type SoundCue, type Voice } from './cues.js';
+import { playCombatFx, playCue, playDuelFx, type SoundCue, type Voice } from './cues.js';
 import { playWeaponFx } from './weapon-sounds.js';
 
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
@@ -100,6 +100,7 @@ export class SoundBoard implements RendererListener {
   onFx(kind: string, detail: FxDetail): void {
     if (!this.enabled || !this.ctx || !this.gate(kind, kind === 'collect' ? 55 : 35)) return;
     if (playDuelFx(this.voice, kind, detail)) return;
+    if (playCombatFx(this.voice, kind, detail)) return;
     if (playWeaponFx(this.voice, kind, detail)) return;
     switch (kind) {
       case 'dash':

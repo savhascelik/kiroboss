@@ -33,7 +33,7 @@ export class Dock {
     this.picker.addEventListener('change', () => handlers.onTier(this.picker.value));
     const bar = el('div', 'dock-bar', root);
     const modes: Array<[PointerMode, string]> = [
-      ['mark', 'Mark a target (click a pumpkin)'],
+      ['mark', 'Mark a target (click a pumpkin). Right click or Shift: dodge'],
       ['seed', 'Plant a practice seed (click the soil)'],
     ];
     for (const [mode, label] of modes) {

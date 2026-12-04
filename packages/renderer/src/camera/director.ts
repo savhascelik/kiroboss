@@ -3,11 +3,12 @@ import { HitStop, hitStopFrames } from './hit-stop.js';
 import { SHOT_GAP_SECONDS } from './shots.js';
 /** The shots the camera director cuts between. */
 export type ShotKind = 'follow' | 'bossRise' | 'duel' | 'knockout' | 'roundReplay';
-export type SlowKind = 'critical' | 'clash';
+export type SlowKind = 'critical' | 'clash' | 'perfect';
 /** Brief slow motion: factor, real seconds it lasts, and the least real seconds between two. */
 export const SLOW_MOTION: Readonly<Record<SlowKind, { factor: number; seconds: number; gap: number }>> = {
   critical: { factor: 0.35, seconds: 0.5, gap: 8 },
   clash: { factor: 0.3, seconds: 0.45, gap: 2 },
+  perfect: { factor: 0.3, seconds: 0.6, gap: 2 },
 };
 /** Shots that belong to the kind of World on screen; they cut at once instead of waiting the gap. */
 const WORLD_SHOTS: ReadonlySet<ShotKind> = new Set(['duel', 'knockout', 'roundReplay']);
@@ -20,7 +21,7 @@ export class CameraDirector {
   private changedAt = -Infinity;
   private slowFactor = 1;
   private slowUntil = -Infinity;
-  private readonly lastSlow: Record<SlowKind, number> = { critical: -Infinity, clash: -Infinity };
+  private readonly lastSlow: Record<SlowKind, number> = { critical: -Infinity, clash: -Infinity, perfect: -Infinity };
   private bossId: number | null = null;
   private readonly hitStop = new HitStop();
   /** Spirit that lost the last knockout; the knockout replay orbits it. */
@@ -49,6 +50,12 @@ export class CameraDirector {
       case 'weaponClash':
         this.slow('clash', now);
         return;
+      case 'dodge': {
+        // A perfect dodge by a hero of this machine slows the moment; online spirits do not.
+        const hero = world.heroes.find((h) => h.id === fx.heroId);
+        if (fx.perfect && hero !== undefined && hero.peerId === null) this.slow('perfect', now);
+        return;
+      }
       case 'knockout':
         this.loserId = fx.loserId;
         return;

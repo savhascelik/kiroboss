@@ -64,6 +64,11 @@ export class DuelController {
   frost(): void {
     if (this.session && !this.session.result) this.session.input({ kind: 'frost' });
   }
+  /** Dodge toward (x, z), or away from the opponent when it is there. */
+  dodge(x: number, z: number): void {
+    if (!this.session || this.session.result) return;
+    this.session.input({ kind: 'dodge', x: Math.max(-LIMIT, Math.min(LIMIT, x)), z: Math.max(-LIMIT, Math.min(LIMIT, z)) });
+  }
   /** Leave button and Escape: forfeit online, simply end a local duel. */
   leave(): void {
     const session = this.session;

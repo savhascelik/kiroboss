@@ -1,7 +1,7 @@
-import { DemoStream, foeAt, GameEngine, type World } from '@kiro-boss/game-engine';
+import { DemoStream, GameEngine, type World } from '@kiro-boss/game-engine';
 import { DEFAULT_CREDIT_BUDGET, estimateCredits, type KiroEvent } from '@kiro-boss/protocol';
 import { BossRenderer, performanceFor, SoundBoard } from '@kiro-boss/renderer';
-import { Dock, SIM_ACTIONS, type DockPanel } from './dock.js';
+import { Dock, type DockPanel } from './dock.js';
 import { DuelController } from './duel-ui.js';
 import { FrameLoop } from './frame-loop.js';
 import { Hud } from './hud.js';
@@ -9,6 +9,7 @@ import { MODEL_OPTIONS, ModelPicker, startWhispers } from './model-picker.js';
 import { OnlineMode } from './online/online-mode.js';
 import { PeerSim } from './peer-sim.js';
 import { RoundShow } from './round-show.js';
+import { installSceneInput } from './scene-input.js';
 import { createSimulator } from './sim-actions.js';
 import { startWeapon, WeaponPick } from './weapon-pick.js';
 import './style.css';
@@ -91,42 +92,19 @@ const dock = new Dock(dockRoot, {
     return open;
   },
 });
-function spiritAt(x: number, y: number): string | null {
-  const id = renderer.pickHero(x, y);
-  return engine.world.heroes.find((h) => h.id === id)?.peerId ?? null;
-}
-canvas.addEventListener('pointerdown', (e) => {
-  if (roundShow.replaying) return roundShow.skip();
-  const point = renderer.pick(e.clientX, e.clientY);
-  if (duel.active) {
-    if (point) duel.aim(point.x, point.z);
-    return;
-  }
-  const peerId = spiritAt(e.clientX, e.clientY);
-  if (peerId) return online.clickSpirit(peerId);
-  if (!point) return;
-  if (dock.pointerMode === 'seed') engine.command({ type: 'plant', x: point.x, z: point.z });
-  else engine.command({ type: 'mark', x: point.x, z: point.z });
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (duel.active) return;
-  const point = renderer.pick(e.clientX, e.clientY);
-  canvas.classList.toggle('over-spirit', spiritAt(e.clientX, e.clientY) !== null);
-  canvas.classList.toggle('over-foe', point ? foeAt(engine.world, point.x, point.z) !== null : false);
-});
-const keys = new Map(SIM_ACTIONS.map(([action, , key]) => [key.toLowerCase(), action]));
-window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
-  if (e.code === 'Space') {
-    if (e.target instanceof HTMLButtonElement) return;
-    e.preventDefault();
-    if (duel.active) duel.frost();
-    else engine.command({ type: 'nova' });
-    return;
-  }
-  if (e.key === 'Escape') return roundShow.replaying ? roundShow.skip() : duel.leave();
-  const action = keys.get(e.key.toLowerCase());
-  if (action) simulate(action);
+installSceneInput({
+  canvas,
+  renderer,
+  engine,
+  dock,
+  duel,
+  roundShow,
+  spiritAt(x, y) {
+    const id = renderer.pickHero(x, y);
+    return engine.world.heroes.find((h) => h.id === id)?.peerId ?? null;
+  },
+  clickSpirit: (peerId) => online.clickSpirit(peerId),
+  simulate,
 });
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 /** The shown local sim follows the camera's slow motion; hidden sims and server duels run on real time. */

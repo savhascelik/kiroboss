@@ -1,4 +1,4 @@
-import { foeAt, GameEngine, OnlineAdapter, type World } from '@kiro-boss/game-engine';
+import { GameEngine, OnlineAdapter, type World } from '@kiro-boss/game-engine';
 import { BossRenderer, SoundBoard } from '@kiro-boss/renderer';
 import type { HostMessage, OnlineState, WindowRef } from '../shared/messages.js';
 import { handleNotice } from './arena.js';
@@ -11,6 +11,7 @@ import { lastWeapon, onHostMessage, rememberWeapon, send } from './host-link.js'
 import { Hud } from './hud.js';
 import { OnlinePanel } from './online-panel.js';
 import { RoundShow } from './round-show.js';
+import { installSceneInput } from './scene-input.js';
 import { SetupCard } from './setup-card.js';
 import { StatsReporter } from './stats.js';
 import { WeaponPick } from './weapon-pick.js';
@@ -177,35 +178,18 @@ function receive(message: HostMessage): void {
   }
 }
 onHostMessage(receive);
-canvas.addEventListener('pointerdown', (e) => {
-  if (!muted && sound.enabled) sound.enable();
-  if (roundShow.replaying) return roundShow.skip();
-  if (duels.active) {
-    const point = renderer.pick(e.clientX, e.clientY);
-    if (point) duels.input({ kind: 'aim', x: point.x, z: point.z });
-    return;
-  }
-  if (!demoOn && online.status === 'online') {
-    const heroId = renderer.pickHero(e.clientX, e.clientY);
-    const peer = heroId === null ? null : live.world.heroes.find((h) => h.id === heroId)?.peerId;
-    if (peer) return requestDuel(peer);
-  }
-  const point = renderer.pick(e.clientX, e.clientY);
-  if (!point) return;
-  const type = dock.pointerMode === 'seed' ? 'plant' : 'mark';
-  shownEngine().command({ type, x: point.x, z: point.z });
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (duels.active) return;
-  const point = renderer.pick(e.clientX, e.clientY);
-  canvas.classList.toggle('over-foe', point ? foeAt(shownWorld(), point.x, point.z) !== null : false);
-  canvas.classList.toggle('mode-seed', dock.pointerMode === 'seed');
-});
-window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
-  e.preventDefault();
-  if (duels.active) duels.input({ kind: 'frost' });
-  else shownEngine().command({ type: 'nova' });
+installSceneInput({
+  canvas,
+  renderer,
+  sound,
+  dock,
+  duels,
+  roundShow,
+  muted: () => muted,
+  shownEngine,
+  shownWorld,
+  onlineField: () => (!demoOn && online.status === 'online' ? live.world : null),
+  requestDuel,
 });
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 const warmup = Math.min(120, Number(params.get('t') ?? 0) || 0);

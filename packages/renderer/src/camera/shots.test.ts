@@ -84,6 +84,21 @@ describe('CameraDirector slow motion', () => {
     expect(d.slowMotions).toBe(2);
     expect(d.timeScale(2.6)).toBe(SLOW_MOTION.clash.factor);
   });
+  it('slows a local perfect dodge, keeps two 2 s apart and ignores plain and online dodges', () => {
+    const d = new CameraDirector();
+    const w = world();
+    const dodge = (heroId: number, perfect: boolean): FxEvent => ({ type: 'dodge', heroId, x: 0, z: 0, facing: 0, perfect, player: true });
+    d.notice(w, dodge(1, false), 0);
+    d.notice(w, dodge(2, true), 0);
+    expect(d.slowMotions).toBe(0);
+    d.notice(w, dodge(1, true), 1);
+    expect(d.timeScale(1.1)).toBe(SLOW_MOTION.perfect.factor);
+    expect(d.timeScale(1 + SLOW_MOTION.perfect.seconds + 0.01)).toBe(1);
+    d.notice(w, dodge(1, true), 2);
+    expect(d.slowMotions).toBe(1);
+    d.notice(w, dodge(1, true), 3.1);
+    expect(d.slowMotions).toBe(2);
+  });
 });
 describe('CameraDirector shots', () => {
   it('waits the minimum gap between shot changes', () => {

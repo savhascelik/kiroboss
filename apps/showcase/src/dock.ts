@@ -59,7 +59,7 @@ export class Dock {
     const bar = document.createElement('div');
     bar.className = 'dock-bar';
     root.appendChild(bar);
-    for (const [mode, label] of [['mark', 'Mark a target (click a pumpkin)'], ['seed', 'Plant a practice seed (click the soil)']] as const) {
+    for (const [mode, label] of [['mark', 'Mark a target (click a pumpkin). Right click or Shift: dodge'], ['seed', 'Plant a practice seed (click the soil)']] as const) {
       const b = button(bar, 'dock-btn', label, ICONS[mode]);
       b.addEventListener('click', () => this.setMode(mode));
       this.modeButtons.set(mode, b);

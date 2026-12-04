@@ -104,7 +104,10 @@ export class HeroView {
   }
   update(hero: Hero, cue: StrikeCue, dt: number, now: number, camera: THREE.Camera, running: boolean): void {
     const speed = Math.hypot(hero.vel.x, hero.vel.z);
-    const dashing = hero.action === 'dash';
+    // A dodge reads like a dash: stretch, trail and afterimages.
+    const dashing = hero.action === 'dash' || hero.action === 'dodge';
+    // Dazed: the body sways, the rim dims and the eyes narrow. Nothing is drawn above the head.
+    const dazed = hero.action === 'stagger' && hero.combat.daze > 0;
     const resting = hero.action === 'rest' || !running;
     this.facing = dampAngle(this.facing, hero.facing, dashing ? 30 : 12, dt);
     this.group.position.set(hero.pos.x, 0, hero.pos.z);
@@ -121,17 +124,19 @@ export class HeroView {
     this.lean = damp(this.lean, Math.min(0.42, speed * 0.03) + this.stretch * 0.25, 10, dt);
     this.inner.rotation.x = this.lean + motion.lean;
     this.inner.rotation.y = motion.twist;
-    const wobble = hero.action === 'stagger' ? Math.sin(now * 30) * 0.2 * (1 - hero.actionT / 0.55) : 0;
+    const wobble = dazed
+      ? Math.sin(now * 7 + hero.id) * 0.17
+      : hero.action === 'stagger' ? Math.sin(now * 30) * 0.2 * Math.max(0, 1 - hero.actionT / 0.55) : 0;
     this.inner.rotation.z = wobble;
     const presence = easeOutBack(hero.presence) * this.look.scale;
     const s = this.stretch;
     this.inner.scale.set(presence * (1 - 0.16 * s), presence * (1 - 0.1 * s) * (1 - motion.squash), presence * (1 + 0.5 * s));
     const blink = (now + hero.id * 1.7) % 4.2 < 0.12 ? 0.15 : 1;
-    const eyeOpen = resting ? 0.22 : blink;
+    const eyeOpen = resting ? 0.22 : dazed ? 0.45 * blink : blink;
     for (const eye of this.eyes) eye.scale.y = damp(eye.scale.y, eyeOpen, 18, dt);
     this.pulse = Math.max(0, this.pulse - dt * 2.5);
     const empowered = hero.empowered > 0 ? 1 : 0;
-    const rim = (resting ? 0.6 : 1) + empowered * 0.9 + this.pulse;
+    const rim = ((resting ? 0.6 : 1) + empowered * 0.9 + this.pulse) * (dazed ? 0.45 : 1);
     const pose = weaponPose(family, cue.technique, cue.combo, p, hero.strikes, now, resting);
     if (striking) pose.yaw *= POSE_YAW;
     this.weapon.update({

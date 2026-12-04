@@ -4,6 +4,7 @@ import { jitter, rand } from '../fx/random.js';
 import { PALETTE } from '../palette.js';
 import { idHash } from '../world/hash.js';
 import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
+import { feedLevel, windupPose } from './foe-combat-look.js';
 import { FoeJolt } from './foe-motion.js';
 import { bossCrown, markRing } from './foe-parts.js';
 
@@ -23,6 +24,7 @@ export class FoeView {
   private readonly bodyMat: THREE.MeshStandardMaterial;
   private readonly faceMat: THREE.MeshBasicMaterial;
   private readonly glow: THREE.Sprite;
+  private readonly feed: THREE.Sprite;
   private readonly shadow: THREE.Mesh;
   private readonly mark: THREE.Mesh;
   private readonly skin: THREE.Color;
@@ -69,6 +71,10 @@ export class FoeView {
     this.glow = glowSprite(assets, PALETTE.face, foe.practice ? 0.1 : 0.35);
     this.glow.position.set(0, 0, 1.15);
     this.inner.add(this.glow);
+    this.feed = glowSprite(assets, PALETTE.code, 0);
+    this.feed.scale.setScalar(3.2);
+    this.feed.visible = false;
+    this.inner.add(this.feed);
     this.group.add(this.inner);
 
     this.shadow = blobShadow(assets, 0.6);
@@ -114,20 +120,22 @@ export class FoeView {
         const breathe = Math.sin(now * (foe.kind === 'boss' ? 1.6 : 2.4) + foe.look) * 0.025;
         sy = 1 + breathe;
         sx = 1 - breathe * 0.5;
-        if (foe.kind === 'boss' && foe.attackT < 0.7 && foe.frozen <= 0) {
-          const wind = 1 - foe.attackT / 0.7;
-          y += wind * wind * 0.9;
-          sy *= 1 + wind * 0.12;
-          sx *= 1 - wind * 0.06;
-        }
       }
+      // Wind-up: rock back and squat, then snap forward as the attack lands.
+      const wind = windupPose(foe);
+      y += wind.lift;
+      sy *= 1 - wind.squash;
+      sx *= 1 + wind.squash * 0.5;
+      this.inner.rotation.x = damp(this.inner.rotation.x, wind.lean, 14, dt);
     } else {
       const p = Math.min(1, foe.phaseT / spec.dieTime);
       sy = Math.max(0.001, 1 - p * 1.1) * (1 + 0.25 * Math.sin(p * Math.PI));
       sx = 1 + 0.45 * Math.sin(p * Math.PI * 0.8);
       y = rest * sy;
     }
-    const pop = 1 + foe.hitFlash * 0.12;
+    // A thief fed on stolen Code swells and glows in the Code color.
+    const fed = feedLevel(foe);
+    const pop = (1 + foe.hitFlash * 0.12) * (1 + 0.25 * fed);
     // Knockback is a world direction; turn it into the rotated group's own space.
     const jolt = this.jolt.update(dt);
     const cos = Math.cos(this.turn);
@@ -147,6 +155,8 @@ export class FoeView {
     this.glow.material.opacity = (foe.practice ? 0.08 : 0.22) * intensity;
     this.glow.scale.setScalar(1.5 + dying);
     if (this.light) this.light.intensity = 6 * intensity;
+    this.feed.visible = fed > 0 && foe.phase !== 'dying';
+    this.feed.material.opacity = (0.15 + 0.45 * fed) * (0.85 + 0.15 * Math.sin(now * 5 + foe.look));
 
     const ground = foe.kind === 'wisp' ? 0.45 : 1;
     this.shadow.position.set(foe.pos.x, 0.02, foe.pos.z);

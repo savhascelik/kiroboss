@@ -26,6 +26,8 @@ export interface FxDetail {
   technique?: string;
   attack?: string;
   word?: string;
+  /** A dodge that slipped the attack at the last moment. */
+  perfect?: boolean;
 }
 /** Hooks the renderer calls so the host can play sound without the renderer owning audio. */
 export interface RendererListener {

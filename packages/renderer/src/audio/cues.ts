@@ -29,6 +29,33 @@ export function playCue(v: Voice, kind: SoundCue): void {
       return;
   }
 }
+/** Sounds for foe wind-ups, dodges and Code theft. Returns false for kinds it does not own. */
+export function playCombatFx(v: Voice, kind: string, detail: { kind?: string; value?: number; perfect?: boolean }): boolean {
+  switch (kind) {
+    case 'telegraph': {
+      // A soft low swell; the boss's is deeper and longer.
+      const boss = detail.kind === 'slam' || detail.kind === 'sweep' || detail.kind === 'roll';
+      v.tone(boss ? 110 : 196, boss ? 147 : 247, boss ? 0.7 : 0.35, boss ? 0.07 : 0.035, 'sine');
+      return true;
+    }
+    case 'dodge':
+      v.hiss(5200, 1400, 0.16, 0.18, 'bandpass');
+      if (detail.perfect) {
+        v.tone(1568, 1568, 0.6, 0.05, 'sine', 0.02);
+        v.tone(2349, 2349, 0.5, 0.035, 'sine', 0.08);
+        v.hiss(9000, 3000, 0.4, 0.12, 'highpass', 0.02);
+      }
+      return true;
+    case 'steal':
+      arpeggio(v, 880, [7, 3, 0], 0.05, 0.22, 0.04, 'triangle');
+      return true;
+    case 'recover':
+      arpeggio(v, 659, [0, 4, 7, 12], 0.05, 0.3, 0.05, 'triangle');
+      return true;
+    default:
+      return false;
+  }
+}
 /** Sounds for the duel and contribution effects. Returns false for kinds it does not own. */
 export function playDuelFx(v: Voice, kind: string, detail: { value?: number; frost?: boolean }): boolean {
   switch (kind) {
