@@ -2,6 +2,7 @@ import { BOSS_SLAM_RADIUS, NOVA_RADIUS, type FoeAttack, type FxEvent, type World
 import { PALETTE } from '../palette.js';
 import type { RendererListener } from '../types.js';
 import { playCombatFx } from './combat-fx.js';
+import type { FieldFx } from './field-fx.js';
 import { glowCount } from './feel.js';
 import type { ParticleSystem } from './particles.js';
 import { jitter, rand } from './random.js';
@@ -21,6 +22,8 @@ export interface DirectorTargets {
   joltFoe(foeId: number, facing: number, strength: number): void;
   /** The attack a foe wound up most recently, so its resolution can be drawn in shape. */
   attackOf(foeId: number): FoeAttack | null;
+  /** Crumbling graves, essence motes and the fall of midnight. */
+  field: FieldFx;
   listener: RendererListener;
   /** Sees every effect first: the camera director and the word layers listen here. */
   notice(world: World, fx: FxEvent): void;
@@ -88,7 +91,7 @@ export class FxDirector {
       }
       case 'harvest': {
         const boss = fx.kind === 'boss';
-        const y = fx.kind === 'wisp' ? 1.2 : boss ? 1.6 : 0.6;
+        const y = fx.kind === 'wisp' || fx.kind === 'crow' ? 1.2 : fx.kind === 'scarecrow' ? 1.3 : boss ? 1.6 : 0.6;
         this.burst(dust, fx.x, y, fx.z, boss ? 80 : 22, boss ? 7 : 4, PALETTE.chunk, { gravity: 11, size: boss ? 0.24 : 0.15, life: 1.2, up: 1.6 });
         this.burst(dust, fx.x, y, fx.z, boss ? 30 : 8, 3, 0xf1e3c4, { gravity: 9, size: 0.07, life: 1 });
         this.burst(glow, fx.x, y, fx.z, boss ? 40 : 10, boss ? 5 : 2.5, PALETTE.face, { size: 0.2, life: 0.5 });
@@ -174,6 +177,10 @@ export class FxDirector {
       case 'steal':
       case 'recover':
         return playCombatFx(this.t, this.burstFn, world, fx);
+      case 'essence':
+      case 'crumble':
+      case 'midnight':
+        return this.t.field.play(world, fx);
       case 'headline':
         this.t.listener.onFx?.('headline', { word: fx.word });
         return;

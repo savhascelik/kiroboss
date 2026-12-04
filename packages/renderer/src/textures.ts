@@ -88,6 +88,52 @@ export function soilTexture(): THREE.CanvasTexture {
   return finish(c, true, true);
 }
 
+/**
+ * Burlap sack wrapped around a sphere (u = 0.25 faces +z): woven texture, two dark
+ * eye holes crossed with thread, and a stitched mouth.
+ */
+export function sackTexture(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(256, 128);
+  const rnd = seeded(41);
+  ctx.fillStyle = hex(PALETTE.sack);
+  ctx.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 128; i += 3) {
+    ctx.fillStyle = hex(0x000000, 0.06 + rnd() * 0.06);
+    ctx.fillRect(0, i, 256, 1);
+  }
+  for (let i = 0; i < 256; i += 3) {
+    ctx.fillStyle = hex(0xffffff, 0.03 + rnd() * 0.04);
+    ctx.fillRect(i, 0, 1, 128);
+  }
+  ctx.strokeStyle = hex(0x1e140c, 0.9);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.4;
+  for (const ex of [50, 78]) {
+    ctx.fillStyle = hex(0x140c08, 0.85);
+    ctx.beginPath();
+    ctx.ellipse(ex, 56, 9, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ex - 8, 48);
+    ctx.lineTo(ex + 8, 64);
+    ctx.moveTo(ex + 8, 48);
+    ctx.lineTo(ex - 8, 64);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(42, 82);
+  ctx.quadraticCurveTo(64, 90, 86, 81);
+  ctx.stroke();
+  for (let x = 46; x <= 82; x += 6) {
+    ctx.beginPath();
+    ctx.moveTo(x, 79);
+    ctx.lineTo(x + 1, 90);
+    ctx.stroke();
+  }
+  return finish(c, true);
+}
+
 export type FaceVariant = 'grin' | 'wisp' | 'boss';
 
 /** Carved face mask: white where light shines through, black elsewhere (used additively). */

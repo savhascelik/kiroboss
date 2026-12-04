@@ -29,6 +29,19 @@ export const PALETTE = {
   dirt: 0x3a2618,
   chunk: 0xd27030,
   mark: 0xa98bff,
+  spitterSkin: 0x9a9a4a,
+  stone: 0x8a8784,
+  stoneDust: 0xb7b0a4,
+  sack: 0xb89a68,
+  rag: 0x4a3a32,
+  wood: 0x5e4630,
+  blade: 0x9aa3a8,
+  crow: 0x17141a,
+  beak: 0x6b6358,
+  essence: 0x9fd2ff,
+  midnightFog: 0x232636,
+  midnightLight: 0x8fa6ff,
+  midnightSky: 0x7686c4,
 } as const;
 
 export interface HeroLook {

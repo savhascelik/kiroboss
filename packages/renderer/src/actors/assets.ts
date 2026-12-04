@@ -1,8 +1,12 @@
+import type { Foe } from '@kiro-boss/game-engine';
 import * as THREE from 'three';
+import { crowGeometries, type CrowGeometries } from '../geometry/crow.js';
+import { headstoneVariants, moundGeometry } from '../geometry/graveyard.js';
 import { heroBodyGeometry, heroEyeGeometry } from '../geometry/hero.js';
+import { scarecrowGeometries, type ScarecrowGeometries } from '../geometry/scarecrow.js';
 import { weaponGeometries, type WeaponGeometries } from '../geometry/weapons.js';
 import { faceGeometry, pumpkinGeometry, stemGeometry } from '../geometry/pumpkin.js';
-import { faceTexture, softDotTexture, type FaceVariant } from '../textures.js';
+import { faceTexture, sackTexture, softDotTexture, type FaceVariant } from '../textures.js';
 import type { ParticleSystem } from '../fx/particles.js';
 import type { Trail } from '../fx/trail.js';
 
@@ -19,6 +23,21 @@ export interface Assets {
   faces: Record<FaceVariant, THREE.Texture>;
   dot: THREE.Texture;
   shadow: THREE.BufferGeometry;
+  headstones: THREE.BufferGeometry[];
+  mound: THREE.BufferGeometry;
+  scarecrow: ScarecrowGeometries;
+  sack: THREE.Texture;
+  crow: CrowGeometries;
+  /** The spitter's mouth tube, in unit-pumpkin space. */
+  spitterTube: THREE.BufferGeometry;
+}
+
+/** What ActorSync needs from any foe view: pumpkins, graves, scarecrows and crows. */
+export interface FoeActor {
+  update(foe: Foe, dt: number, now: number, faceToward: { x: number; z: number } | null): void;
+  /** A landed strike pushes the view back along (dirX, dirZ). */
+  hit(dirX: number, dirZ: number, strength: number): void;
+  dispose(): void;
 }
 
 export interface ActorContext {
@@ -44,6 +63,12 @@ export function createAssets(): Assets {
     faces: { grin: faceTexture('grin'), wisp: faceTexture('wisp'), boss: faceTexture('boss') },
     dot: softDotTexture(),
     shadow,
+    headstones: headstoneVariants(),
+    mound: moundGeometry(),
+    scarecrow: scarecrowGeometries(),
+    sack: sackTexture(),
+    crow: crowGeometries(),
+    spitterTube: new THREE.CylinderGeometry(0.2, 0.15, 0.4, 10, 1, true).rotateX(Math.PI / 2).translate(0, -0.1, 0.92),
   };
 }
 

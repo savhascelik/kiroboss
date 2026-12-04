@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { jitter, rand } from '../fx/random.js';
 import { PALETTE } from '../palette.js';
 import { idHash } from '../world/hash.js';
-import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext } from './assets.js';
+import { blobShadow, damp, dampAngle, easeOutBack, glowSprite, type ActorContext, type FoeActor } from './assets.js';
 import { feedLevel, windupPose } from './foe-combat-look.js';
 import { FoeJolt } from './foe-motion.js';
 import { bossCrown, markRing } from './foe-parts.js';
@@ -13,12 +13,21 @@ const FROST = new THREE.Color(PALETTE.frost);
 function skinFor(foe: Foe): number {
   if (foe.kind === 'boss') return PALETTE.bossSkin;
   if (foe.kind === 'wisp') return PALETTE.wispSkin;
+  if (foe.kind === 'spitter') return PALETTE.spitterSkin;
   if (foe.practice) return PALETTE.dormant[2];
   return PALETTE.ripe[Math.floor(idHash(foe.look, 1) * PALETTE.ripe.length)]!;
 }
 
-/** Visual for one foe: a pumpkin that grows out of the soil, hops, glows and bursts. */
-export class FoeView {
+/** How far a spitter's mouth tube swells while its volley winds up, 0..1. */
+function tubeSwell(foe: Foe): number {
+  const attack = foe.attack;
+  if (!attack || attack.kind !== 'volley' || !(attack.duration > 0)) return 0;
+  const p = Math.min(1, Math.max(0, attack.t / attack.duration));
+  return p < 0.85 ? p / 0.85 : 1 - (p - 0.85) / 0.15;
+}
+
+/** Visual for one foe: a pumpkin that grows out of the soil, hops, glows and bursts. A spitter wears a mouth tube. */
+export class FoeView implements FoeActor {
   readonly group = new THREE.Group();
   private readonly inner = new THREE.Group();
   private readonly bodyMat: THREE.MeshStandardMaterial;
@@ -32,6 +41,7 @@ export class FoeView {
   private readonly light: THREE.PointLight | null = null;
   private turn: number;
   private readonly jolt = new FoeJolt();
+  private readonly tube: THREE.Mesh | null = null;
 
   constructor(private readonly ctx: ActorContext, foe: Foe) {
     const { assets, scene } = ctx;
@@ -51,7 +61,8 @@ export class FoeView {
       new THREE.MeshStandardMaterial({ color: PALETTE.stem, roughness: 0.85 }),
     );
     this.faceMat = new THREE.MeshBasicMaterial({
-      map: assets.faces[boss ? 'boss' : foe.kind === 'wisp' ? 'wisp' : 'grin'],
+      // A spitter's round eyes and open mouth sit behind its tube.
+      map: assets.faces[boss ? 'boss' : foe.kind === 'wisp' || foe.kind === 'spitter' ? 'wisp' : 'grin'],
       color: new THREE.Color(PALETTE.face).multiplyScalar(foe.practice ? 0.5 : 1.6),
       transparent: true,
       blending: THREE.AdditiveBlending,
@@ -61,6 +72,10 @@ export class FoeView {
     const face = new THREE.Mesh(assets.face, this.faceMat);
     face.renderOrder = 12;
     this.inner.add(body, stem, face);
+    if (foe.kind === 'spitter') {
+      this.tube = new THREE.Mesh(assets.spitterTube, stem.material);
+      this.inner.add(this.tube);
+    }
     if (boss) {
       this.inner.add(bossCrown());
       this.light = new THREE.PointLight(PALETTE.face, 6, 9, 1.6);
@@ -127,6 +142,10 @@ export class FoeView {
       sy *= 1 - wind.squash;
       sx *= 1 + wind.squash * 0.5;
       this.inner.rotation.x = damp(this.inner.rotation.x, wind.lean, 14, dt);
+      if (this.tube) {
+        const swell = tubeSwell(foe);
+        this.tube.scale.set(1 + 0.35 * swell, 1 + 0.35 * swell, 1 + 0.25 * swell);
+      }
     } else {
       const p = Math.min(1, foe.phaseT / spec.dieTime);
       sy = Math.max(0.001, 1 - p * 1.1) * (1 + 0.25 * Math.sin(p * Math.PI));

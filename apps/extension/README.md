@@ -10,6 +10,8 @@ A calm action show for Kiro IDE. While Kiro works on a prompt, every hook event 
 
 Until the hook is installed, demo mode plays a simulated stream with a manual model picker.
 
+This version updates the recorder once (revision 2, adding the shell pass or fail outcome). The setup card offers the update; nothing is written before you accept it.
+
 ## Commands
 
 | Command | What it does |
@@ -25,10 +27,15 @@ Until the hook is installed, demo mode plays a simulated stream with a manual mo
 
 - Other open Kiro windows, CLI sessions and Crew subagents join as their own characters, each in a stable color of its own with its workspace folder name under the spirit. Folder names stay on your machine.
 - The hero's weapon follows the active Kiro model: Opus a frost hammer, Sonnet a crescent blade, Haiku and Lite twin daggers, Auto and unknown models a frost lance. Switching models plays a short transformation. The tool category picks the technique (write combo, read probe, shell dash cut, web throw, mcp spectral weapon, workflow ice pillars); a passing test makes the weapon glow for a few strikes.
-- A small word (write, read, shell, web, mcp, workflow, test) appears next to each new pumpkin. It is on by default; turn it off with `kiroBoss.whispers`. Big moments get one large word, at most one every 4 seconds: BOSS, CRITICAL, COMMIT, FAILED, HARVEST, CLASH, FROZEN, K.O.
-- When Kiro stops, a short replay of the round's best moment plays, then a quiet card with this round's Code, efficiency and best combo. Click or Esc skips.
+- A small word (write, read, shell, web, mcp, workflow, test) is carved into the soil at the foot of each new pumpkin. It is on by default; turn it off with `kiroBoss.whispers`. Big moments get one large word of 3D letters that rises out of the field behind the action, at most one every 4 seconds: BOSS, CRITICAL, COMMIT, FAILED, HARVEST, PERFECT, CLASH, FROZEN, K.O.
+- During a strike the hero grows arms that hold the weapon; hits pause for a few frames and only strong ones shake the camera.
+- When Kiro stops, a short replay of the round's best moment plays, then a quiet card with this round's Code, efficiency, best combo, grade (S to C) and perfect dodges. The grade stays on your machine. Click or Esc skips.
 - A hidden or unfocused view drops to 30 fps; the side panel draws without bloom; on battery power bloom is off where the webview reports it.
 - Click a pumpkin to mark it, plant practice seeds, or press Space for a frost nova. Toys never add Code.
+- Monsters wind up visible attacks on the ground. **Right click** dodges (away from a monster under the cursor, else toward the point); **Shift** dodges at the last pointer position. A dodge in the last moment is a perfect dodge: PERFECT, brief slow motion and a frost counter. Duels use the same dodge against a winding-up strike.
+- Some hits steal part of the Code flying to the hero. Harvesting the thief returns exactly what it took, and every thief drops its Code back when Kiro stops. Your total never goes down and the leaderboard is unaffected.
+- While Kiro works without events, the field stays restless: pumpkins wake on their own and rare scarecrows, crows and brutes appear. They hold no Code; they give essence, a dim frost mote that speeds up the nova. Essence is never shown as a number and is not on the leaderboard.
+- A failing test or shell command raises gravestones and a scarecrow climbs out; a passing one crumbles them. For shell commands the recorder keeps only pass or fail, never the command or output. Web and mcp tools grow seed-spitting pumpkins. Every four minutes of work bring half a minute of midnight.
 - Code comes only from harvesting what Kiro's real work spawns. In a git repository, line and commit contributions are added when Kiro stops; elsewhere, write tools count the lines they write. Only numbers are kept, never content.
 - Efficiency is Code per 100 Kiro credits.
 

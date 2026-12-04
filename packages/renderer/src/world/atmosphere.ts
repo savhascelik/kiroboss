@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { PALETTE } from '../palette.js';
 import { seeded, softDotTexture } from '../textures.js';
+import { midnightLook, mixColor } from './midnight-look.js';
 
 const MOTES = 200;
+const EMBER = 0xffc58a;
 const BOX = 36;
 
 /** Slow embers drifting through the air around the focus. Pure decoration. */
@@ -25,7 +28,7 @@ export class Atmosphere {
       geo,
       new THREE.PointsMaterial({
         map: softDotTexture(),
-        color: 0xffc58a,
+        color: EMBER,
         size: 0.12,
         transparent: true,
         opacity: 0.7,
@@ -36,6 +39,14 @@ export class Atmosphere {
     );
     this.motes.frustumCulled = false;
     scene.add(this.motes);
+  }
+
+  /** Embers dim and cool toward midnight. */
+  setMidnight(amount: number): void {
+    const look = midnightLook(amount);
+    const mat = this.motes.material as THREE.PointsMaterial;
+    mat.opacity = look.emberOpacity;
+    mat.color.setHex(mixColor(EMBER, PALETTE.essence, Math.min(1, Math.max(0, amount)) * 0.5));
   }
 
   update(focus: THREE.Vector3, time: number): void {

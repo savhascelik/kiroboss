@@ -28,14 +28,31 @@ In Kiro IDE run **Extensions: Install from VSIX...** and pick `kiro-boss-1.0.0.v
   | Auto, unknown | Frost lance: long piercing reach |
 
   The tool category picks the technique: write a three-hit combo with a finisher, read a quick probing strike, shell a dash-through cut, web a thrown weapon that returns, mcp a spectral second weapon, workflow ice pillars that call the Crew. A passing test puts the weapon in its peak state for a few strikes.
-- Words: a small thin word (write, read, shell, web, mcp, workflow, test) hangs next to each new pumpkin and fades. Whispers are on by default; turn them off with the `kiroBoss.whispers` setting. Important moments get one large word that slides in from their side of the screen: BOSS, CRITICAL, COMMIT, FAILED, HARVEST, and in duels CLASH, FROZEN, K.O. At most one every 4 seconds.
-- The camera frames the moment: a wide follow shot, a slow pull-back when a boss rises, brief slow motion on a critical hit.
-- When Kiro stops, a 6-8 second replay of the round's best moment plays (rebuilt from the event sequence), then a quiet card with this round's Code, efficiency and best combo. Click or Esc skips; nothing is lost by not watching.
+- Words live in the world. A small word (write, read, shell, web, mcp, workflow, test) is carved into the soil at the foot of each new pumpkin and fades. Whispers are on by default; turn them off with the `kiroBoss.whispers` setting. Important moments get one large word of 3D letters that rises out of the soil behind the action, lit and fading into the fog, and crumbles back: BOSS, CRITICAL, COMMIT, FAILED, HARVEST, PERFECT, and in duels CLASH, FROZEN, K.O. At most one every 4 seconds.
+- During a strike the hero's body twists into the swing and two arms grow out to hold the weapon, then melt back. Hits pause the scene for a few frames and jolt the monster; only strong hits shake the camera.
+- The camera frames the moment: a wide follow shot, a slow pull-back when a boss rises, brief slow motion on a critical hit or a perfect dodge.
+- When Kiro stops, a 6-8 second replay of the round's best moment plays (rebuilt from the event sequence), then a quiet card with this round's Code, efficiency, best combo, grade (S, A, B or C) and perfect dodges. The grade measures play (perfect dodges, recovered Code, few hits taken, a little essence); it stays on your machine and is never sent anywhere. Click or Esc skips; nothing is lost by not watching.
 - Performance: an unfocused or hidden view drops to 30 fps, the side panel renders without bloom, and on battery power (where the webview reports it) bloom is off and resolution drops.
-- In the scene, click a pumpkin to mark it or plant practice seeds; Space releases a frost nova. Toys never add Code.
+- In the scene, click a pumpkin to mark it or plant practice seeds; Space releases a frost nova; right click or Shift dodges. Toys never add Code.
 - Sound is synthesized with Web Audio and starts muted. Use the dock button or **Kiro Boss: Toggle Sound**.
 - Demo mode plays a simulated Kiro stream with a manual model picker. It is on until the hook is installed.
 - **Duel the Ghost** starts a 1v1 spirit duel against the Duel Champion Ghost at once, offline or online. Before every duel you pick your weapon.
+
+## Monsters fight back
+
+- Monsters wind up visible attacks on the ground before they hit: a pumpkin bite, a brute charge, a spitter's seed volley, a scarecrow's scythe, a crow's swoop, and the boss's slam, sweep and roll. A hit staggers or dazes the hero and can break its combo.
+- Some hits steal part of the Code flying to the hero. The thief glows in the Code color and grows with what it holds. Harvesting it returns exactly what it stole; when Kiro stops, every thief drops its Code back. Theft never lowers your total Code and never changes the leaderboard.
+- The hero reads attacks and dodges most heavy ones, circles big monsters and strikes in short combos. You can dodge too: **right click** dodges away from a monster under the cursor or toward the clicked point, **Shift** dodges at the last pointer position. Space is still the frost nova.
+- A dodge in the last moment before the hit (0.18 s) is a perfect dodge: PERFECT, a short slow motion, and a frost counter that freezes and damages the attacker. Dodges never add Code.
+- Duels move too: melee strikes wind up visibly, spirits keep their distance and sidestep while their strike cools down, and the same right click or Shift dodge makes a winding-up strike miss. A perfect dodge staggers and counters the attacker. The Ghost dodges as well, a little later.
+
+## The living field
+
+- The field is restless. While Kiro works but no event arrives, sleeping pumpkins wake on their own, stronger the longer the calm lasts, and rare surprises appear (a scarecrow, a crow flock, a brute). These monsters hold no Code. They give essence, a dim frost mote that flows into the hero: it shortens the nova cooldown and empowers some strikes. Essence is never shown as a number and never counts on the leaderboard.
+- A failing test or a failing shell command raises a few scattered gravestones toward the fog, and a scarecrow with a scythe climbs out of one. A passing test or shell command crumbles them all. Graves are never targets and never hold Code. For shell commands the recorder stores only pass or fail from the exit code, never the command or its output.
+- Scarecrows call crows. Web and mcp tools now grow spitters, pumpkins that spit seed volleys (the same Code as before).
+- After every four minutes of work comes half a minute of midnight: denser fog, cooler light, dim embers, and more graves. It fades back to dusk.
+- This update changes the recorder (revision 2). The setup card offers the update once; until you accept it, shell commands raise no graves.
 
 ## Second screen
 
@@ -43,7 +60,8 @@ Only the full arena tab can leave the main window; the Activity Bar view stays w
 
 ## Code and the efficiency metric
 
-- Code is earned only by harvesting what Kiro's real work spawns. Player clicks and toys never add Code.
+- Code is earned only by harvesting what Kiro's real work spawns. Player clicks, toys, dodges and the monsters that wake without an event never add Code. Stolen Code always comes back, so the total never goes down.
+- Essence and the round grade are local play measures. Neither is part of the efficiency metric or the leaderboard.
 - In a git repository, the recorder adds a line and commit contribution at `Stop` (computed in a detached background worker, so the hook stays fast). In a folder without git, write tools count the lines they write. Only numbers are kept, never content.
 - Efficiency is Code per 100 Kiro credits.
 

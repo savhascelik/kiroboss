@@ -4,6 +4,7 @@ import { createAssets, type ActorContext } from './actors/assets.js';
 import { ActorSync } from './actors/actor-sync.js';
 import { CameraRig, FOV } from './camera-rig.js';
 import { FxDirector } from './fx/director.js';
+import { FieldFx } from './fx/field-fx.js';
 import { GLOW_ALPHA, STRONG_SHAKE } from './fx/feel.js';
 import { OrbView } from './fx/orbs.js';
 import { ParticleSystem } from './fx/particles.js';
@@ -40,6 +41,7 @@ export class BossRenderer {
   private readonly actors: ActorSync;
   private readonly telegraphs: TelegraphView;
   private readonly director: FxDirector;
+  private readonly fieldFx: FieldFx;
   private readonly words: SceneWords;
   private post: Post | null = null;
   /** Real seconds drawn so far. */
@@ -70,6 +72,7 @@ export class BossRenderer {
     this.strikes = new StrikeFx(this.scene);
     this.orbs = new OrbView(this.scene, this.glow);
     this.words = new SceneWords(this.scene, this.glow, this.dust);
+    this.fieldFx = new FieldFx(this.glow, this.dust, listener);
     const ctx: ActorContext = {
       scene: this.scene,
       assets: createAssets(),
@@ -91,6 +94,7 @@ export class BossRenderer {
       flashHero: (id, amount) => this.actors.flashHero(id, amount),
       joltFoe: (id, facing, strength) => this.actors.joltFoe(id, facing, strength),
       attackOf: (id) => this.telegraphs.attackOf(id),
+      field: this.fieldFx,
       listener,
       notice: (world, fx) => {
         this.rig.notice(world, fx, this.clock);
@@ -131,6 +135,7 @@ export class BossRenderer {
         this.rig.reset();
         this.words.reset();
         this.telegraphs.reset();
+        this.fieldFx.reset();
       }
       this.world = world;
     }
@@ -145,6 +150,10 @@ export class BossRenderer {
     const lead = leadHero(world);
     const center = lead ? new THREE.Vector3(lead.pos.x, 0, lead.pos.z) : focus;
     this.env.update(this.rig.camera.position);
+    // Midnight is eased by the engine; a duel or older world without field life stays at dusk.
+    const midnight = world.field?.midnight ?? 0;
+    this.env.setMidnight(midnight);
+    this.atmosphere.setMidnight(midnight);
     this.ground.follow(center);
     this.field.update(center, this.avoid, slow, scene);
     this.litter.update(center);
@@ -154,6 +163,7 @@ export class BossRenderer {
     this.glow.update(slow);
     this.dust.update(slow);
     this.strikes.update(slow);
+    this.fieldFx.update(slow);
     this.words.update(step, this.rig.camera);
     if (this.post) this.post.render(now);
     else this.gl.render(this.scene, this.rig.camera);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from '../palette.js';
+import { FOG_DUSK, midnightLook } from './midnight-look.js';
 
 /** Direction toward the low autumn sun (behind the field, slightly left). */
 export const SUN_DIRECTION = new THREE.Vector3(-0.45, 0.22, 1).normalize();
@@ -33,11 +34,15 @@ export interface Environment {
   sky: THREE.Mesh;
   sun: THREE.DirectionalLight;
   update(focus: THREE.Vector3): void;
+  /** Blends toward midnight: 0 = autumn dusk, 1 = denser fog and cool blue light. */
+  setMidnight(amount: number): void;
 }
 
 export function createEnvironment(scene: THREE.Scene): Environment {
-  scene.background = new THREE.Color(PALETTE.fog);
-  scene.fog = new THREE.FogExp2(PALETTE.fog, 0.034);
+  const background = new THREE.Color(PALETTE.fog);
+  const fog = new THREE.FogExp2(PALETTE.fog, FOG_DUSK);
+  scene.background = background;
+  scene.fog = fog;
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(300, 32, 16),
@@ -72,9 +77,29 @@ export function createEnvironment(scene: THREE.Scene): Environment {
   scene.add(moon);
   scene.add(moon.target);
 
+  const horizon = (sky.material as THREE.ShaderMaterial).uniforms.uHorizon!.value as THREE.Color;
+  const base = { sun: sun.intensity, hemi: hemi.intensity, moon: moon.intensity };
+  let shown = -1;
+
   return {
     sky,
     sun,
+    setMidnight(amount) {
+      // Skip the work when nothing changed (most frames).
+      if (Math.abs(amount - shown) < 0.002) return;
+      shown = amount;
+      const look = midnightLook(amount);
+      fog.density = look.fogDensity;
+      fog.color.setHex(look.fogColor);
+      background.setHex(look.fogColor);
+      horizon.setHex(look.fogColor);
+      sun.color.setHex(look.sunColor);
+      sun.intensity = base.sun * look.lightScale;
+      hemi.color.setHex(look.hemiColor);
+      hemi.intensity = base.hemi * look.lightScale;
+      // The moon gains a little as the sun cools, so silhouettes stay readable.
+      moon.intensity = base.moon * (1 + (1 - look.lightScale));
+    },
     update(focus) {
       sky.position.copy(focus);
       sun.target.position.copy(focus);

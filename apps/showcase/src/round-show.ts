@@ -19,6 +19,9 @@ export function summaryLines(summary: RoundSummary): Array<{ label: string; valu
     { label: 'Code this round', value: int.format(Math.round(summary.code)) },
     { label: 'Efficiency', value: efficiency },
     { label: 'Best combo', value: int.format(summary.bestCombo) },
+    // Local play quality only: the grade is never sent anywhere.
+    { label: 'Grade', value: summary.grade },
+    { label: 'Perfect dodges', value: int.format(summary.perfectDodges) },
   ];
 }
 export class RoundShow {
