@@ -80,6 +80,11 @@ export class OnlineMode {
   /** A click on another player's spirit on the field. */
   clickSpirit(peerId: string): void {
     const member = this.adapter.members.find((m) => m.peerId === peerId);
+    if (member && member.handle === this.adapter.handle) {
+      this.panel.toggle(true);
+      this.panel.say('That spirit is you, playing from Kiro. Duel someone else or the Ghost.');
+      return;
+    }
     if (this.link.online && member) return this.request(peerId);
     const handle = member?.handle ?? this.o.simHandle(peerId);
     this.panel.toggle(true);
@@ -112,7 +117,7 @@ export class OnlineMode {
     const { duel, sound } = this.o;
     switch (n.kind) {
       case 'members':
-        return this.panel.setMembers(this.adapter.members, this.adapter.selfPeerId);
+        return this.panel.setMembers(this.adapter.members, this.adapter.selfPeerId, this.adapter.handle);
       case 'invite':
         if (duel.active) return;
         sound.cue('invite');

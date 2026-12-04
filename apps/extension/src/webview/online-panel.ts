@@ -32,6 +32,7 @@ export class OnlinePanel {
   private online: OnlineState = { status: 'off' };
   private members: readonly RoomMember[] = [];
   private selfId: string | null = null;
+  private selfHandle: string | null = null;
   private color: OnlineColor = 'amber';
   private handle = '';
   private note = '';
@@ -52,7 +53,10 @@ export class OnlinePanel {
   setOnline(state: OnlineState): void {
     this.online = state;
     if (state.status !== 'online') this.members = [];
-    if (state.status === 'online') this.selfId = state.peerId;
+    if (state.status === 'online') {
+      this.selfId = state.peerId;
+      this.selfHandle = state.handle;
+    }
     this.note = state.status === 'error' ? (REASONS[state.reason] ?? `Arena error: ${state.reason}.`) : '';
     this.render();
   }
@@ -138,7 +142,8 @@ export class OnlinePanel {
     });
   }
   private memberList(): void {
-    const others = this.members.filter((m) => m.peerId !== this.selfId);
+    // A paired browser shares this handle: it is the same player, not an opponent.
+    const others = this.members.filter((m) => m.peerId !== this.selfId && m.handle !== this.selfHandle);
     if (others.length === 0) {
       el('p', 'card-text', this.body, 'Nobody else is on this field right now.');
       return;

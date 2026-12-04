@@ -35,6 +35,8 @@ export const PULSE_GAP_MS = 500;
 /** Room-boss damage is reported this often. */
 export const HIT_EVERY_MS = 500;
 const MAX_QUEUED_PULSES = 4;
+/** A local session with no event for this long no longer counts as working (it may never send Stop). */
+export const IDLE_SESSION_MS = 3 * 60_000;
 const MAX_HIT = 40;
 /**
  * Bridges the arena wire and a local GameEngine. Remote members become locally
@@ -46,7 +48,8 @@ export class OnlineAdapter {
   private self: string | null = null;
   private readonly spirits = new Set<string>();
   private readonly bosses = new Set<string>();
-  private readonly sessions = new Set<string>();
+  private readonly sessions = new Map<string, number>();
+  private selfHandle: string | null = null;
   private pulses: Array<{ category: ToolCategory; test?: TestOutcome }> = [];
   private sent: { working: boolean; style: StrikeStyle } | null = null;
   private lastPulse = -Infinity;
@@ -57,6 +60,10 @@ export class OnlineAdapter {
   }
   get selfPeerId(): string | null {
     return this.self;
+  }
+  /** Handle of this connection; other connections with it (a paired browser, the extension) are the same player. */
+  get handle(): string | null {
+    return this.selfHandle;
   }
   private upsert(member: RoomMember): void {
     const i = this.roster.findIndex((m) => m.peerId === member.peerId);
@@ -82,6 +89,7 @@ export class OnlineAdapter {
     switch (message.t) {
       case 'welcome':
         this.self = message.peerId;
+        this.selfHandle = message.handle;
         return { kind: 'welcome', peerId: message.peerId, handle: message.handle, color: message.color };
       case 'room.state': {
         const keep = new Set(message.members.map((m) => m.peerId));
@@ -145,13 +153,17 @@ export class OnlineAdapter {
         return null;
     }
   }
-  /** Scored PostToolUse queues a pulse; prompts and Stop set the working flag. */
-  noteLocalEvent(event: KiroEvent, _nowMs: number): void {
-    if (event.scored === false || event.origin === 'other') return;
-    if (event.trigger === 'UserPromptSubmit') this.sessions.add(event.sessionId);
+  /**
+   * Every local Kiro session counts, including those of this machine's other windows:
+   * only the eldest window holds the arena link, so it speaks for all of them.
+   * Scoring is separate; presence and pulses carry no Code. Prompts and Stop set the
+   * working flag, PostToolUse queues a pulse.
+   */
+  noteLocalEvent(event: KiroEvent, nowMs: number): void {
+    if (event.trigger === 'UserPromptSubmit') this.sessions.set(event.sessionId, nowMs);
     else if (event.trigger === 'Stop') this.sessions.delete(event.sessionId);
     else if (event.trigger === 'PostToolUse') {
-      this.sessions.add(event.sessionId);
+      this.sessions.set(event.sessionId, nowMs);
       const category = toolCategory(event.toolName);
       // The test outcome travels as pass or fail only.
       this.pulses.push(event.test ? { category, test: event.test } : { category });
@@ -162,6 +174,7 @@ export class OnlineAdapter {
   flush(nowMs: number): ClientMessage[] {
     if (this.self === null) return [];
     const out: ClientMessage[] = [];
+    for (const [id, seen] of this.sessions) if (nowMs - seen > IDLE_SESSION_MS) this.sessions.delete(id);
     const working = this.sessions.size > 0;
     const style = strikeStyleForModel(this.engine.world.model);
     if (!this.sent || this.sent.working !== working || this.sent.style !== style) {

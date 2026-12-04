@@ -144,7 +144,7 @@ export class OnlinePanel {
   setAccount(role: AccountRole, visibility: Visibility): void {
     this.account.setAccount(role, visibility);
   }
-  setMembers(members: readonly RoomMember[], selfId: string | null): void {
+  setMembers(members: readonly RoomMember[], selfId: string | null, selfHandle: string | null = null): void {
     const rows: HTMLElement[] = [];
     const ghost = document.createElement('li');
     ghost.className = 'member';
@@ -163,10 +163,11 @@ export class OnlinePanel {
       const li = document.createElement('li');
       li.className = 'member';
       const self = m.peerId === selfId;
+      const mine = self || (selfHandle !== null && m.handle === selfHandle);
       dot(li, self ? 'pearl' : m.color);
-      node('span', 'member-name', li, `@${m.handle}${self ? ' (you)' : ''}`);
+      node('span', 'member-name', li, `@${m.handle}${self ? ' (you)' : mine ? ' (you, in Kiro)' : ''}`);
       node('span', 'member-state', li, m.inDuel ? 'in a duel' : m.working ? 'working' : 'resting');
-      if (!self) this.duelButton(li, () => this.handlers.requestDuel(m.peerId), m.inDuel);
+      if (!mine) this.duelButton(li, () => this.handlers.requestDuel(m.peerId), m.inDuel);
       rows.push(li);
     }
     this.members.replaceChildren(...rows);

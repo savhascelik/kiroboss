@@ -65,6 +65,8 @@ export class DuelHub {
     if (to === peer.id) return 'bad-message';
     const target = this.rooms.neighbour(peer, to);
     if (!target) return 'not-in-room';
+    // A paired browser and the extension share one handle: that is the same player.
+    if (target.handle !== null && target.handle === peer.handle) return 'bad-message';
     if (busy(peer) || busy(target)) return 'peer-busy';
     const id = newId('d');
     const timer = setTimeout(() => this.decline(id), this.options.inviteSeconds * 1000);

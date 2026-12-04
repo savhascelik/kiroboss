@@ -1,7 +1,7 @@
 import type { ClientMessage, KiroEvent, RoomMember } from '@kiro-boss/protocol';
 import { describe, expect, it } from 'vitest';
 import { GameEngine } from '../engine.js';
-import { OnlineAdapter } from './adapter.js';
+import { IDLE_SESSION_MS, OnlineAdapter } from './adapter.js';
 const member = (peerId: string, handle: string, color: RoomMember['color']): RoomMember => ({
   peerId,
   handle,
@@ -47,14 +47,27 @@ describe('OnlineAdapter', () => {
     adapter.noteLocalEvent({ v: 1, at: 2, trigger: 'Stop', sessionId: 's1' }, 250);
     expect(kinds(adapter.flush(300), 'field.state')).toEqual([{ t: 'field.state', working: false, style: 'lance' }]);
   });
-  it('rate-limits pulses to 2 per second and skips unscored events', () => {
+  it('rate-limits pulses to 2 per second', () => {
     const { adapter } = joined();
     for (let i = 0; i < 6; i++) adapter.noteLocalEvent(tool('fs_write'), 0);
-    adapter.noteLocalEvent({ ...tool('read_file'), scored: false, origin: 'other' }, 0);
     let pulses: ClientMessage[] = [];
     for (let now = 0; now < 1000; now += 50) pulses = pulses.concat(kinds(adapter.flush(now), 'field.pulse'));
     expect(pulses).toHaveLength(2);
     expect(pulses[0]).toEqual({ t: 'field.pulse', category: 'write' });
+  });
+  it('speaks for the other local windows: their sessions make this link working', () => {
+    const { adapter } = joined();
+    adapter.flush(0);
+    adapter.noteLocalEvent({ ...tool('read_file'), sessionId: 'win2', scored: false, origin: 'other' }, 100);
+    const out = adapter.flush(600);
+    expect(kinds(out, 'field.state')).toEqual([{ t: 'field.state', working: true, style: 'lance' }]);
+    expect(kinds(out, 'field.pulse')).toEqual([{ t: 'field.pulse', category: 'read' }]);
+  });
+  it('stops counting a session that went quiet without a Stop', () => {
+    const { adapter } = joined();
+    adapter.noteLocalEvent({ v: 1, at: 1, trigger: 'UserPromptSubmit', sessionId: 'crew', prompt: 'x' }, 0);
+    expect(kinds(adapter.flush(10), 'field.state')).toEqual([{ t: 'field.state', working: true, style: 'lance' }]);
+    expect(kinds(adapter.flush(IDLE_SESSION_MS + 20), 'field.state')).toEqual([{ t: 'field.state', working: false, style: 'lance' }]);
   });
   it('forwards remote pulses and field.state into the engine, never its own', () => {
     const { engine, adapter } = joined();

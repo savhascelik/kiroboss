@@ -82,6 +82,13 @@ describe('pairing over the wire', () => {
     // The code is spent.
     site.send(claimMessage(newIdentity(), code));
     expect(await site.error()).toBe('pair-invalid');
+    // The paired browser and the extension are one player: no duel between them.
+    ext.send({ t: 'room.join' });
+    await ext.next('room.state');
+    tab.send({ t: 'room.join' });
+    await tab.next('room.state');
+    tab.send({ t: 'duel.request', to: ext.peerId });
+    expect(await tab.error()).toBe('bad-message');
   });
 
   it('closes and refuses a revoked browser key', async () => {
