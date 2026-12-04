@@ -11,12 +11,12 @@ let file = '';
 const now = Date.now();
 const usageLine = (usage: number, at: number) => JSON.stringify({ id: 'u', timestamp: new Date(at).toISOString(), payload: { type: 'usage_summary', promptTurnSummaries: [{ unit: 'credit', usage }] } }) + '\n';
 const ev = (at: number, trigger: KiroEvent['trigger'], credits: number, sessionId = 'sess_one'): KiroEvent => ({ v: 1, at, trigger, sessionId, credits, origin: 'self', scored: true });
-function feed() {
+function feed(settings = { allowance: 1000, resetDay: 1 }) {
   const out = { usage: [] as KiroEvent[], settled: [] as number[], views: [] as CreditView[] };
   const f = new CreditFeed({
     home,
-    allowance: () => 1000,
-    resetDay: () => 1,
+    allowance: () => settings.allowance,
+    resetDay: () => settings.resetDay,
     onUsage: (e) => out.usage.push(...e),
     onSettled: (c) => out.settled.push(c),
     onView: (v) => out.views.push(v),
@@ -49,6 +49,30 @@ describe('CreditFeed', () => {
     expect(out.settled).toEqual([0.76]);
     expect(f.modelOf('sess_one')).toBe('model-large');
     expect(JSON.stringify(out)).not.toContain(SECRET);
+  });
+  it('never settles a usage record twice after a setting change or a re-read', () => {
+    const settings = { allowance: 1000, resetDay: 1 };
+    const { f, out } = feed(settings);
+    f.tick(now);
+    f.note([ev(now, 'UserPromptSubmit', 2.2)], now);
+    appendFileSync(file, usageLine(0.76, now + 3000));
+    f.tick(now + 4000);
+    const settled = [...out.settled];
+    const usage = [...out.usage];
+    const used = f.view.used;
+    settings.allowance = 2000;
+    f.reconfigure(now + 5000);
+    f.tick(now + 6000);
+    // A reset day whose period still holds both records forces a fresh read of the month.
+    settings.resetDay = new Date(now - 120_000).getDate();
+    f.reconfigure(now + 7000);
+    f.tick(now + 8000);
+    // A shrunk record file is read again from the start.
+    writeFileSync(file, usageLine(430, now - 60_000) + usageLine(0.76, now + 3000));
+    f.tick(now + 9000);
+    expect(out.settled).toEqual(settled);
+    expect(out.usage).toEqual(usage);
+    expect(f.view).toEqual({ used, allowance: 2000, source: 'real' });
   });
   it('falls back to final estimates for a session without a local record', () => {
     const { f, out } = feed();

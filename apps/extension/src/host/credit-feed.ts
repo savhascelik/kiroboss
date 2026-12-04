@@ -27,7 +27,13 @@ export class CreditFeed {
   /** Highest `settled` already handed to the score, so a lower real value never subtracts. */
   private scored = 0;
   private lastView = '';
+  /** Usage records already handed to the ledger, so a re-read never settles one twice. */
+  private readonly seen = new Set<string>();
+  /** Usage records already in the month, cleared when the month is read again. */
+  private monthSeen = new Set<string>();
+  private resetDay: number;
   constructor(private readonly options: CreditFeedOptions, now = Date.now()) {
+    this.resetDay = options.resetDay();
     this.reader = this.makeReader(now);
   }
   get view(): CreditView {
@@ -57,7 +63,13 @@ export class CreditFeed {
   tick(now = Date.now()): void {
     const usage: KiroEvent[] = [];
     for (const turn of this.reader.poll(now)) {
-      this.month.add(turn.at, turn.credits);
+      const key = `${turn.session}|${turn.at}|${turn.credits}`;
+      if (!this.monthSeen.has(key)) {
+        this.monthSeen.add(key);
+        this.month.add(turn.at, turn.credits);
+      }
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
       const s = this.ledger.settle(turn.session, turn.at, turn.credits);
       if (s) usage.push({ v: 1, at: turn.at, trigger: 'CreditUsage', sessionId: s.sessionId, credits: s.credits, replaces: s.replaces, origin: 'self', scored: true });
     }
@@ -66,10 +78,15 @@ export class CreditFeed {
     this.settleScore();
     this.publish();
   }
-  /** The allowance or reset day changed: read the month again. */
+  /** The allowance or reset day changed. Only a new reset day reads the month again. */
   reconfigure(now = Date.now()): void {
-    this.reader = this.makeReader(now);
-    this.month = new CreditMonth();
+    const resetDay = this.options.resetDay();
+    if (resetDay !== this.resetDay) {
+      this.resetDay = resetDay;
+      this.reader = this.makeReader(now);
+      this.month = new CreditMonth();
+      this.monthSeen = new Set();
+    }
     this.publish(true);
   }
   private makeReader(now: number): SessionUsageReader {
