@@ -34,7 +34,7 @@ export function foeAt(world: World, x: number, z: number, slack = 1.2): Foe | nu
 
 function mark(world: World, x: number, z: number): boolean {
   const foe = foeAt(world, x, z);
-  if (!foe) return false;
+  if (!foe || foe.kind === 'grave') return false;
   for (const other of world.foes) other.marked = false;
   foe.marked = true;
   const lead = leadHero(world);
@@ -48,7 +48,7 @@ function nova(world: World): boolean {
   world.novaCooldown = NOVA_COOLDOWN;
   emit(world, { type: 'nova', x: lead.pos.x, z: lead.pos.z });
   for (const foe of world.foes) {
-    if (distance(foe.pos, lead.pos) > NOVA_RADIUS) continue;
+    if (foe.kind === 'grave' || distance(foe.pos, lead.pos) > NOVA_RADIUS) continue;
     foe.frozen = NOVA_FREEZE;
     if (foe.kind !== 'boss') damageFoe(world, foe, 1, lead);
   }

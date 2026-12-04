@@ -84,6 +84,8 @@ export class DemoStream {
       if (toolName === 'fs_write' || toolName === 'str_replace') event.lines = Math.floor(4 + this.rand() * 110);
       if (toolName === 'execute_pwsh' && this.rand() < 0.35) event.test = this.rand() < 0.72 ? 'pass' : 'fail';
       if (event.test === 'pass' && this.rand() < 0.4) event.commit = true;
+      // Every command has an outcome: a test run's own, otherwise about one in four fails.
+      if (toolName === 'execute_pwsh') event.shell = event.test ?? (this.rand() < 0.25 ? 'fail' : 'pass');
       this.at(t, event);
       if (toolName === 'run_workflow') t = this.crewRaid(t);
     }

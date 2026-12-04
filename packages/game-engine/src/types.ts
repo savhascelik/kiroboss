@@ -1,5 +1,5 @@
 import type { SessionRole, SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
-import type { CombatTotals, FoeAttack, HeroCombat } from './combat-types.js';
+import type { CombatTotals, FieldState, FoeAttack, FoeSource, HeroCombat } from './combat-types.js';
 import type { FxEvent } from './fx-types.js';
 import type { RngState } from './rng.js';
 import type { ReplayInfo, RoundSummary, RoundTrack, WorldMode } from './show-types.js';
@@ -46,7 +46,7 @@ export interface Hero {
   combat: HeroCombat;
 }
 
-export type FoeKind = 'sprout' | 'brute' | 'wisp' | 'boss' | 'spitter' | 'scarecrow' | 'crow';
+export type FoeKind = 'sprout' | 'brute' | 'wisp' | 'boss' | 'spitter' | 'scarecrow' | 'crow' | 'grave';
 export type FoePhase = 'rising' | 'active' | 'dying';
 
 export interface Foe {
@@ -74,6 +74,9 @@ export interface Foe {
   stolen: number;
   /** Field essence this foe carries (field life). */
   essence: number;
+  source: FoeSource;
+  /** Foe that called this one (a scarecrow's crows); 0 = none. */
+  ownerId: number;
   /** Seconds of stun left (frost nova toy). */
   frozen: number;
   /** Stable cosmetic seed for the renderer. */
@@ -149,4 +152,7 @@ export interface World {
   lastRound: RoundSummary | null;
   replay: ReplayInfo | null;
   combat: CombatTotals;
+  field: FieldState;
+  /** Lifetime field essence harvested; never Code. */
+  essence: number;
 }

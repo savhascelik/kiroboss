@@ -58,4 +58,9 @@ export type FxEvent =
   | { type: 'counter'; heroId: number; foeId: number; x: number; z: number }
   | { type: 'steal'; foeId: number; heroId: number; value: number; x: number; z: number }
   /** Stolen Code goes back into orbs: the thief was harvested, or it dropped its loot (`flee`). */
-  | { type: 'recover'; foeId: number; heroId: number; value: number; x: number; z: number; flee: boolean };
+  | { type: 'recover'; foeId: number; heroId: number; value: number; x: number; z: number; flee: boolean }
+  /** A harvested field monster gave essence (never Code). */
+  | { type: 'essence'; heroId: number; foeId: number; value: number; x: number; z: number }
+  /** A grave crumbles `delay` seconds from now (a passing run). */
+  | { type: 'crumble'; foeId: number; x: number; z: number; delay: number }
+  | { type: 'midnight'; on: boolean };

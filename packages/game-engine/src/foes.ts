@@ -1,4 +1,5 @@
 import { stepFoeAttack } from './attacks/foe-attacks.js';
+import { stepGrave } from './field/graves.js';
 import { FOES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
 import { angleTo, distance } from './world.js';
@@ -43,6 +44,7 @@ export function stepFoe(world: World, foe: Foe, dt: number): boolean {
   foe.age += dt;
   foe.phaseT += dt;
   foe.hitFlash = Math.max(0, foe.hitFlash - dt * 5);
+  if (foe.kind === 'grave') return stepGrave(world, foe, dt);
   if (foe.phase === 'dying') return foe.phaseT < spec.dieTime;
   if (foe.phase === 'rising') {
     if (foe.phaseT >= spec.riseTime) {
@@ -63,6 +65,8 @@ export function stepFoe(world: World, foe: Foe, dt: number): boolean {
   return true;
 }
 
+const anchored = (foe: Foe) => foe.kind === 'boss' || foe.kind === 'grave';
+
 /** Keeps foes from overlapping each other and the heroes. */
 export function resolveOverlaps(world: World): void {
   const foes = world.foes;
@@ -72,11 +76,13 @@ export function resolveOverlaps(world: World): void {
     for (let j = i + 1; j < foes.length; j++) {
       const b = foes[j]!;
       if (b.phase === 'dying' || b.kind === 'wisp') continue;
+      // Graves stay where they rose: they push others but never each other.
+      if (a.kind === 'grave' && b.kind === 'grave') continue;
       const min = FOES[a.kind].radius + FOES[b.kind].radius + 0.15;
       const d = distance(a.pos, b.pos);
       if (d <= 0.001 || d >= min) continue;
       const push = (min - d) / d / 2;
-      const wa = a.kind === 'boss' ? 0 : b.kind === 'boss' ? 2 : 1;
+      const wa = a.kind === 'boss' ? 0 : b.kind === 'boss' ? 2 : anchored(a) ? 0 : anchored(b) ? 2 : 1;
       const wb = 2 - wa;
       const dx = (b.pos.x - a.pos.x) * push;
       const dz = (b.pos.z - a.pos.z) * push;

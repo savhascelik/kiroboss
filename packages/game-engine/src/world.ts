@@ -1,5 +1,22 @@
+import { MIDNIGHT, RESTLESS, SURPRISE } from './field/field-tuning.js';
+import { range } from './rng.js';
 import { FX_KEEP_SECONDS } from './tuning.js';
-import type { FxEvent, Vec2, World } from './types.js';
+import type { FieldState, FxEvent, Vec2, World } from './types.js';
+
+/** Field life state with its own seeded stream, so event spawns keep their `world.rng` sequence. */
+function createField(seed: number): FieldState {
+  const rng = { seed: (seed ^ 0x2f6b1a3d) | 0 };
+  return {
+    rng,
+    calm: 0,
+    wakeAt: range(rng, RESTLESS.every[0], RESTLESS.every[1]),
+    workTime: 0,
+    midnight: 0,
+    midnightUntil: 0,
+    nextMidnight: MIDNIGHT.every,
+    surpriseAt: range(rng, SURPRISE.every[0], SURPRISE.every[1]),
+  };
+}
 
 export function createWorld(seed: number): World {
   return {
@@ -34,10 +51,13 @@ export function createWorld(seed: number): World {
       hitsTaken: 0,
       codeStolen: 0,
       codeRecovered: 0,
+      essence: 0,
     },
     lastRound: null,
     replay: null,
     combat: { stolen: 0, recovered: 0, perfectDodges: 0, hitsTaken: 0 },
+    field: createField(seed),
+    essence: 0,
     stats: {
       code: 0,
       pendingCode: 0,

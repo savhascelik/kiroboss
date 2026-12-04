@@ -22,6 +22,8 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   spitter: { hp: 2, value: 14, radius: 0.6, speed: 0.5, riseTime: 0.9, dieTime: 0.55 },
   scarecrow: { hp: 6, value: 0, radius: 0.7, speed: 0.8, riseTime: 1.6, dieTime: 0.8 },
   crow: { hp: 1, value: 0, radius: 0.35, speed: 3.2, riseTime: 0.4, dieTime: 0.4 },
+  /** Never a target and never holds Code; a later passing run crumbles it. */
+  grave: { hp: 1, value: 0, radius: 0.6, speed: 0, riseTime: 1.4, dieTime: 0.9 },
 };
 
 export interface StyleSpec {
@@ -57,8 +59,9 @@ export const CATEGORY_SPAWNS: Record<ToolCategory, { kind: FoeKind; count: numbe
   write: { kind: 'brute', count: 1 },
   read: { kind: 'sprout', count: 1 },
   shell: { kind: 'sprout', count: 2 },
-  web: { kind: 'wisp', count: 1 },
-  mcp: { kind: 'wisp', count: 2 },
+  // Spitters are worth the same 14 Code a wisp was, so the Code of a stream is unchanged.
+  web: { kind: 'spitter', count: 1 },
+  mcp: { kind: 'spitter', count: 2 },
   workflow: { kind: 'sprout', count: 3 },
   other: { kind: 'sprout', count: 1 },
 };

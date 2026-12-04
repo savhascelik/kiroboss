@@ -1,4 +1,7 @@
 import { toolCategory, whisperWordFor, type KiroEvent } from '@kiro-boss/protocol';
+import { resetCalm } from './field/field-life.js';
+import { GRAVES } from './field/field-tuning.js';
+import { crumbleGraves, raiseGraves } from './field/graves.js';
 import { range } from './rng.js';
 import { ensureHero, markSessionActive, markSessionStopped } from './sessions.js';
 import { recordMoment } from './show/round.js';
@@ -79,6 +82,14 @@ function onToolUse(world: World, event: KiroEvent): void {
 export function contributionCode(lines: number, commits: number): number {
   return Math.min(GIT_LINE_CODE_CAP, Math.round(Math.max(0, lines) * CODE_PER_LINE)) + CODE_PER_COMMIT * Math.max(0, commits);
 }
+/**
+ * A failing test or shell command raises a cluster of graves with one climber; a later pass
+ * crumbles them all. Any origin: graves are scenery and hold no Code.
+ */
+function onRunOutcome(world: World, event: KiroEvent): void {
+  if (event.test === 'fail' || event.shell === 'fail') raiseGraves(world, GRAVES.cluster, 1);
+  else if (event.test === 'pass' || event.shell === 'pass') crumbleGraves(world);
+}
 /** Git work counted at Stop arrives as Code orbs that gather at the lead hero. */
 function onContribution(world: World, event: KiroEvent): void {
   if (!isScored(event)) return;
@@ -128,9 +139,13 @@ function applyTrigger(world: World, event: KiroEvent): void {
       if (isScored(event)) world.stats.prompts += 1;
       world.march += range(world.rng, -0.7, 0.7);
       markSessionActive(world, event.sessionId);
+      resetCalm(world);
       return;
     case 'PostToolUse':
       onToolUse(world, event);
+      // After the event's own spawns, so their `world.rng` draws stay where they were.
+      onRunOutcome(world, event);
+      resetCalm(world);
       return;
     case 'Stop':
       markSessionStopped(world, event.sessionId);

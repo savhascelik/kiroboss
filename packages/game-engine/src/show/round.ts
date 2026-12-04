@@ -1,5 +1,6 @@
 import type { BestMoment, MomentKind, RoundMoment, RoundSummary } from '../show-types.js';
 import type { World } from '../types.js';
+import { roundGrade } from './grade.js';
 
 /** Weight of each moment kind when picking the best stretch of a round. */
 export const MOMENT_WEIGHTS: Readonly<Record<MomentKind, number>> = {
@@ -38,6 +39,7 @@ export function startRound(world: World): void {
     hitsTaken: 0,
     codeStolen: 0,
     codeRecovered: 0,
+    essence: 0,
   };
 }
 
@@ -96,6 +98,20 @@ function summaryTotals(world: World): Pick<RoundSummary, 'code' | 'credits' | 'e
   };
 }
 
+type PlayStats = Pick<RoundSummary, 'grade' | 'perfectDodges' | 'hitsTaken' | 'codeRecovered' | 'essence'>;
+
+/** Local play quality of the round. Kept on the summary only; never sent anywhere. */
+function playStats(world: World): PlayStats {
+  const { perfectDodges, hitsTaken, codeStolen, codeRecovered, essence } = world.round;
+  return {
+    grade: roundGrade({ perfectDodges, hitsTaken, codeStolen, codeRecovered, essence }),
+    perfectDodges,
+    hitsTaken,
+    codeRecovered,
+    essence,
+  };
+}
+
 /** Closes the round at the pause that ends it. */
 export function finishRound(world: World): void {
   const round = world.round;
@@ -105,6 +121,7 @@ export function finishRound(world: World): void {
     ...summaryTotals(world),
     bestCombo: round.bestCombo,
     best: bestMoment(round.moments, round.startTick),
+    ...playStats(world),
   };
 }
 
@@ -112,6 +129,6 @@ export function finishRound(world: World): void {
 export function refreshRound(world: World): void {
   const last = world.lastRound;
   if (world.running || !last || last.round !== world.round.index) return;
-  Object.assign(last, summaryTotals(world));
+  Object.assign(last, summaryTotals(world), playStats(world));
   last.bestCombo = world.round.bestCombo;
 }

@@ -1,4 +1,26 @@
+import type { RngState } from './rng.js';
 import type { Vec2 } from './types.js';
+
+/** What grew a foe: a real hook event, or the field's own life (worth essence, never Code). */
+export type FoeSource = 'event' | 'field';
+
+/** Event-less field life, driven only by simulated work time and its own seeded stream. */
+export interface FieldState {
+  /** Separate from `world.rng`, so field life never shifts the draws of event spawns. */
+  rng: RngState;
+  /** Seconds of work since the last prompt or tool event. */
+  calm: number;
+  /** Calm seconds at which the next sleeping field pumpkin wakes. */
+  wakeAt: number;
+  /** Seconds the world has run (Kiro working); frozen while stopped. */
+  workTime: number;
+  /** 0..1 eased midnight atmosphere. */
+  midnight: number;
+  /** Work time at which the current midnight ends; 0 = no midnight in progress. */
+  midnightUntil: number;
+  nextMidnight: number;
+  surpriseAt: number;
+}
 
 /** What a foe winds up and lands on the heroes. */
 export type AttackKind = 'bite' | 'charge' | 'volley' | 'scythe' | 'swoop' | 'slam' | 'sweep' | 'roll';

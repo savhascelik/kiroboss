@@ -1,4 +1,5 @@
 import { comboStep, techniqueForCategory, weaponForStyle } from '@kiro-boss/protocol';
+import { gainEssence } from './field/essence.js';
 import { noteCombo, recordMoment } from './show/round.js';
 import { emitHeadline, fieldNow } from './show/words.js';
 import { burstOrbs, orbCount } from './orbs.js';
@@ -7,7 +8,8 @@ import type { Foe, Hero, World } from './types.js';
 import { distance, emit } from './world.js';
 
 export function canBeHit(foe: Foe): boolean {
-  if (foe.phase === 'dying') return false;
+  // Graves are scenery: never struck, never harvested.
+  if (foe.phase === 'dying' || foe.kind === 'grave') return false;
   if (foe.phase === 'rising') return foe.phaseT >= FOES[foe.kind].riseTime * 0.5;
   return true;
 }
@@ -31,7 +33,9 @@ export function harvestFoe(world: World, foe: Foe, hero: Hero): void {
     recordMoment(world, 'bossDown', foe.pos.x, foe.pos.z);
     emitHeadline(world, 'HARVEST', foe.pos.x, foe.pos.z, fieldNow(world));
   }
-  burstOrbs(world, foe.pos, hero.id, total, foe.practice ? 2 : orbCount(total));
+  // A field monster gives essence instead of Code; it only bursts orbs to pay back what it stole.
+  if (foe.source === 'field') gainEssence(world, foe, hero);
+  if (foe.source === 'event' || total > 0) burstOrbs(world, foe.pos, hero.id, total, foe.practice ? 2 : orbCount(total));
   if (stolen > 0) {
     foe.stolen = 0;
     world.combat.recovered += stolen;

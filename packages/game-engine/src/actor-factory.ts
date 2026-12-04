@@ -15,10 +15,11 @@ export function newHeroCombat(): HeroCombat {
   };
 }
 
-/** Foe fields every spawn sets; the combat fields start empty unless given. */
-export type FoeFields = Omit<Foe, 'attack' | 'attacks' | 'stolen' | 'essence'> &
-  Partial<Pick<Foe, 'attack' | 'attacks' | 'stolen' | 'essence'>>;
+type Defaulted = 'attack' | 'attacks' | 'stolen' | 'essence' | 'source' | 'ownerId';
+
+/** Foe fields every spawn sets; the combat and field fields start empty unless given. */
+export type FoeFields = Omit<Foe, Defaulted> & Partial<Pick<Foe, Defaulted>>;
 
 export function makeFoe(fields: FoeFields): Foe {
-  return { attack: null, attacks: 0, stolen: 0, essence: 0, ...fields };
+  return { attack: null, attacks: 0, stolen: 0, essence: 0, source: 'event', ownerId: 0, ...fields };
 }

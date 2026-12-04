@@ -1,6 +1,8 @@
 import { ATTACK_RETRY, BOSS_PATTERN, FOE_ATTACKS, type AttackSpec } from '../combat-tuning.js';
 import { isPresenceHero } from '../peers.js';
-import { hashUnit } from '../rng.js';
+import { CROW_CALL } from '../field/field-tuning.js';
+import { hashUnit, range } from '../rng.js';
+import { spawnFieldFoe } from '../spawn.js';
 import type { Foe, FoeAttack, Hero, Vec2, World } from '../types.js';
 import { angleTo, distance, emit } from '../world.js';
 import { hitHero } from './hit-hero.js';
@@ -91,10 +93,30 @@ function resolve(world: World, foe: Foe, attack: FoeAttack): void {
 }
 
 /**
+ * A scarecrow calls crows every CROW_CALL.every seconds of its life while it has fewer than
+ * CROW_CALL.own alive and the field keeps at most CROW_CALL.total. Timing is its age, not a draw.
+ */
+function callCrows(world: World, foe: Foe, dt: number): void {
+  if (!world.running || Math.floor(foe.age / CROW_CALL.every) === Math.floor((foe.age - dt) / CROW_CALL.every)) return;
+  const crows = world.foes.filter((f) => f.kind === 'crow' && f.phase !== 'dying');
+  if (crows.filter((c) => c.ownerId === foe.id).length >= CROW_CALL.own) return;
+  if (crows.length + CROW_CALL.flock > CROW_CALL.total) return;
+  for (let i = 0; i < CROW_CALL.flock; i++) {
+    const a = range(world.field.rng, 0, Math.PI * 2);
+    const crow = spawnFieldFoe(world, 'crow', { x: foe.pos.x + Math.sin(a) * 1.4, z: foe.pos.z + Math.cos(a) * 1.4 });
+    if (crow) crow.ownerId = foe.id;
+  }
+  const hero = nearestTarget(world, foe);
+  const facing = hero ? angleTo(foe.pos, hero.pos) : 0;
+  emit(world, { type: 'telegraph', foeId: foe.id, kind: 'swoop', x: foe.pos.x, z: foe.pos.z, facing, duration: 0.4 });
+}
+
+/**
  * Advances one active foe's attack: winds up aimed at the nearest hero in range and resolves at
  * `duration`. Attacks only start and resolve while the world runs; timing variety uses no RNG draw.
  */
 export function stepFoeAttack(world: World, foe: Foe, dt: number): void {
+  if (foe.kind === 'scarecrow') callCrows(world, foe, dt);
   const attack = foe.attack;
   if (attack) {
     if (!world.running) {

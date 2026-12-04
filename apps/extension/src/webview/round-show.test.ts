@@ -1,7 +1,20 @@
 import type { RoundSummary } from '@kiro-boss/game-engine';
 import { describe, expect, it } from 'vitest';
 import { summaryLines } from './round-show.js';
-const summary: RoundSummary = { round: 3, code: 41.6, credits: 2.4, efficiency: 1733.3, bestCombo: 7, harvests: 12, best: null };
+const summary: RoundSummary = {
+  round: 3,
+  code: 41.6,
+  credits: 2.4,
+  efficiency: 1733.3,
+  bestCombo: 7,
+  harvests: 12,
+  best: null,
+  grade: 'B',
+  perfectDodges: 0,
+  hitsTaken: 0,
+  codeRecovered: 0,
+  essence: 0,
+};
 describe('summaryLines', () => {
   it('lists this round Code, efficiency per 100 credits and the best combo', () => {
     expect(summaryLines(summary)).toEqual([

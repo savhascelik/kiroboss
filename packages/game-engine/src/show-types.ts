@@ -38,7 +38,12 @@ export interface RoundTrack {
   hitsTaken: number;
   codeStolen: number;
   codeRecovered: number;
+  /** Field essence harvested this round. */
+  essence: number;
 }
+
+/** Local round grade from play quality; never sent anywhere. */
+export type RoundGrade = 'S' | 'A' | 'B' | 'C';
 
 export interface BestMoment {
   startTick: number;
@@ -57,6 +62,11 @@ export interface RoundSummary {
   bestCombo: number;
   harvests: number;
   best: BestMoment | null;
+  grade: RoundGrade;
+  perfectDodges: number;
+  hitsTaken: number;
+  codeRecovered: number;
+  essence: number;
 }
 
 export interface ReplayInfo {

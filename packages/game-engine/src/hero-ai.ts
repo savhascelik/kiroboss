@@ -15,7 +15,7 @@ function pickTarget(world: World, hero: Hero): Foe | null {
   let bestScore = Infinity;
   for (const foe of world.foes) {
     if (!canBeHit(foe) && foe.phase !== 'rising') continue;
-    if (foe.phase === 'dying') continue;
+    if (foe.phase === 'dying' || foe.kind === 'grave') continue;
     let score = distance(hero.pos, foe.pos);
     if (foe.marked) score -= 1000;
     if (world.heroes.some((h) => h !== hero && h.targetId === foe.id)) score += 5;
