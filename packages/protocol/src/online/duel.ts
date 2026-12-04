@@ -29,7 +29,8 @@ export const DUEL_RULES = {
 
 export type DuelSide = 0 | 1;
 export type DuelInput = { kind: 'aim'; x: number; z: number } | { kind: 'frost' };
-export const DUEL_ACTIONS = ['idle', 'run', 'dash', 'strike', 'frost', 'stagger', 'frozen'] as const;
+/** `clash`: weapons locked after two strikes landed at the same moment. */
+export const DUEL_ACTIONS = ['idle', 'run', 'dash', 'strike', 'frost', 'stagger', 'frozen', 'clash'] as const;
 export type DuelAction = (typeof DUEL_ACTIONS)[number];
 
 export interface DuelSpiritSnap {
@@ -53,7 +54,10 @@ export interface DuelPumpkinSnap {
 export type DuelFx =
   | { kind: 'hit'; from: DuelSide; damage: number; frost: boolean }
   | { kind: 'harvest'; by: DuelSide; pumpkinId: number }
-  | { kind: 'dash'; by: DuelSide };
+  | { kind: 'dash'; by: DuelSide }
+  | { kind: 'clash' }
+  /** The weapon-specific release of the harvest charge. */
+  | { kind: 'peak'; by: DuelSide; charge: number; hit: boolean };
 
 export interface DuelSnapshot {
   tick: number;
@@ -126,6 +130,15 @@ function isDuelFx(value: unknown): value is DuelFx {
       return hasExactKeys(fx, ['kind', 'by', 'pumpkinId']) && oneOf(SIDES, fx.by) && isInt(fx.pumpkinId, 0, 1e9);
     case 'dash':
       return hasExactKeys(fx, ['kind', 'by']) && oneOf(SIDES, fx.by);
+    case 'clash':
+      return hasExactKeys(fx, ['kind']);
+    case 'peak':
+      return (
+        hasExactKeys(fx, ['kind', 'by', 'charge', 'hit']) &&
+        oneOf(SIDES, fx.by) &&
+        isInt(fx.charge, 1, DUEL_RULES.maxCharge) &&
+        isBool(fx.hit)
+      );
     default:
       return false;
   }

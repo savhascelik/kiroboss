@@ -1,5 +1,6 @@
 import type { StrikeStyle, ToolCategory } from '../classify.js';
 import type { OnlineColor } from '../spirits.js';
+import type { WeaponFamily } from '../weapons.js';
 import type { DuelInput, DuelResult, DuelSide, DuelSnapshot, GHOST_HANDLE } from './duel.js';
 
 /**
@@ -66,6 +67,8 @@ export interface DuelStartMessage {
   seed: number;
   you: DuelSide;
   opponent: DuelOpponent;
+  /** Weapons by side. The server always sends it; clients fall back to DEFAULT_DUEL_WEAPON for both. */
+  weapons?: [WeaponFamily, WeaponFamily];
 }
 
 export type ClientMessage =
@@ -77,9 +80,10 @@ export type ClientMessage =
   | { t: 'field.pulse'; category: ToolCategory }
   /** damage: integer 1..40 */
   | { t: 'field.hit'; bossId: string; damage: number }
-  | { t: 'duel.request'; to: string }
-  | { t: 'duel.answer'; duelId: string; accept: boolean }
-  | { t: 'duel.bot' }
+  /** weapon: the sender's duel weapon; missing means DEFAULT_DUEL_WEAPON (older clients). */
+  | { t: 'duel.request'; to: string; weapon?: WeaponFamily }
+  | { t: 'duel.answer'; duelId: string; accept: boolean; weapon?: WeaponFamily }
+  | { t: 'duel.bot'; weapon?: WeaponFamily }
   | { t: 'duel.input'; duelId: string; input: DuelInput }
   | { t: 'duel.forfeit'; duelId: string }
   /** points: integer 0..1e9; credits: 0..1e7 */

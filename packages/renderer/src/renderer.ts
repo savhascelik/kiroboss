@@ -8,6 +8,7 @@ import { OrbView } from './fx/orbs.js';
 import { ParticleSystem } from './fx/particles.js';
 import { StrikeFx } from './fx/strikes.js';
 import { Trail } from './fx/trail.js';
+import type { PerformanceProfile } from './pacing.js';
 import { createPost, type Post } from './post.js';
 import type { GroundPoint, RendererListener, RendererOptions } from './types.js';
 import { Atmosphere } from './world/atmosphere.js';
@@ -40,6 +41,8 @@ export class BossRenderer {
   private readonly avoid: Avoider[] = [];
   private world: World | null = null;
   private readonly probe = new THREE.Vector3();
+  private whispers = true;
+  private performance: PerformanceProfile | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, options: RendererOptions = {}, listener: RendererListener = {}) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -161,6 +164,20 @@ export class BossRenderer {
     }
     return best;
   }
+  /** Shows or hides the whisper words. */
+  setWhispers(on: boolean): void {
+    this.whispers = on;
+  }
+
+  setPerformance(profile: PerformanceProfile): void {
+    this.performance = profile;
+  }
+
+  /** Slow-motion factor of the current shot; callers multiply the shown sim's dt by it. */
+  get timeScale(): number {
+    return 1;
+  }
+
   dispose(): void {
     this.post?.dispose();
     this.gl.dispose();

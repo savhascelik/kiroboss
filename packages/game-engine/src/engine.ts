@@ -3,6 +3,7 @@ import { applyCommand, type PlayerCommand } from './commands.js';
 import { applyEvent } from './events.js';
 import { applyPeer, type PeerInput } from './peers.js';
 import { followsLocalModel } from './sessions.js';
+import type { ReplayPlayer } from './show-types.js';
 import { stepWorld } from './step.js';
 import { TICK } from './tuning.js';
 import type { World } from './types.js';
@@ -72,6 +73,10 @@ export class GameEngine {
     this.world.model = model;
     const style = strikeStyleForModel(model);
     for (const hero of this.world.heroes) if (followsLocalModel(hero)) hero.style = style;
+  }
+  /** Replay of the last round's best moment; null when there is none to show. */
+  roundReplay(): ReplayPlayer | null {
+    return null;
   }
   /** Runs whole ticks covering `seconds` of simulated time (tests and replays). */
   runFor(seconds: number): void {

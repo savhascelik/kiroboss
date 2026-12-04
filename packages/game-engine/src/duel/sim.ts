@@ -1,4 +1,11 @@
-import { DUEL_RULES, type DuelInput, type DuelResult, type DuelSide, type DuelSnapshot } from '@kiro-boss/protocol';
+import {
+  DUEL_RULES,
+  type DuelInput,
+  type DuelResult,
+  type DuelSide,
+  type DuelSnapshot,
+  type WeaponFamily,
+} from '@kiro-boss/protocol';
 import { nextRandom } from '../rng.js';
 import { TICK } from '../tuning.js';
 import { driveBrain } from './brain.js';
@@ -10,6 +17,8 @@ export interface DuelSimOptions {
   seed: number;
   /** Side driven by the Duel Champion Ghost, if any. */
   ghost?: DuelSide | null;
+  /** Weapons by side; default crescent, and ghostWeapon(seed) for a ghost side. */
+  weapons?: [WeaponFamily, WeaponFamily];
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;

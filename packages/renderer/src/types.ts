@@ -11,6 +11,8 @@ export interface RendererOptions {
   quality?: RenderQuality;
   /** Upper bound for devicePixelRatio. */
   maxPixelRatio?: number;
+  /** Start with the bloom pass on (where post-processing is built). */
+  bloom?: boolean;
 }
 
 /** Hooks the renderer calls so the host can play sound without the renderer owning audio. */

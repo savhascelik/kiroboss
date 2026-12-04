@@ -7,7 +7,8 @@ import type { Hero, Vec2, World } from './types.js';
 import { allocId, emit, leadHero } from './world.js';
 /** Presence of other local windows and online peers, plus the shared room boss. */
 export type PeerInput =
-  | { type: 'windowJoin'; windowId: string }
+  /** folder: local-only workspace folder basename of that window. */
+  | { type: 'windowJoin'; windowId: string; folder?: string | null }
   | { type: 'windowLeave'; windowId: string }
   | { type: 'spiritJoin'; peerId: string; handle: string; color: SpiritColor; style: StrikeStyle }
   | { type: 'spiritState'; peerId: string; style: StrikeStyle }
@@ -28,7 +29,7 @@ function near(world: World, around: Vec2 | null, min: number, max: number): Vec2
   const dist = range(world.rng, min, max);
   return { x: origin.x + Math.sin(angle) * dist, z: origin.z + Math.cos(angle) * dist };
 }
-function addHero(world: World, sessionId: string, style: StrikeStyle, look: Pick<Hero, 'spirit' | 'label' | 'peerId'>): Hero {
+function addHero(world: World, sessionId: string, style: StrikeStyle, look: Pick<Hero, 'spirit' | 'label' | 'folder' | 'peerId'>): Hero {
   const existing = world.heroes.find((h) => h.sessionId === sessionId);
   if (existing) {
     if (existing.action === 'leave') existing.action = 'idle';
@@ -98,14 +99,19 @@ function roomBossDown(world: World, bossId: string): void {
 export function applyPeer(world: World, input: PeerInput): void {
   switch (input.type) {
     case 'windowJoin': {
-      const hero = addHero(world, WINDOW_PREFIX + input.windowId, 'lance', { spirit: null, label: null, peerId: null });
+      const hero = addHero(world, WINDOW_PREFIX + input.windowId, 'lance', { spirit: null, label: null, folder: null, peerId: null });
       hero.action = 'rest';
       return;
     }
     case 'windowLeave':
       return leave(world, WINDOW_PREFIX + input.windowId);
     case 'spiritJoin':
-      addHero(world, PEER_PREFIX + input.peerId, input.style, { spirit: input.color, label: `@${input.handle}`, peerId: input.peerId });
+      addHero(world, PEER_PREFIX + input.peerId, input.style, {
+        spirit: input.color,
+        label: `@${input.handle}`,
+        folder: null,
+        peerId: input.peerId,
+      });
       return;
     case 'spiritState': {
       const hero = heroByPeer(world, input.peerId);

@@ -1,5 +1,16 @@
-import type { SessionRole, SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
+import type {
+  HeadlineWord,
+  PeakAttackName,
+  SessionRole,
+  SpiritColor,
+  StrikeStyle,
+  Technique,
+  ToolCategory,
+  WeaponFamily,
+  WhisperWord,
+} from '@kiro-boss/protocol';
 import type { RngState } from './rng.js';
+import type { ReplayInfo, RoundSummary, RoundTrack, WorldMode } from './show-types.js';
 
 /** Ground-plane position. Height is a rendering concern. */
 export interface Vec2 {
@@ -33,6 +44,8 @@ export interface Hero {
   spirit: SpiritColor | null;
   /** Plain label shown above the hero (`@handle`); null = none. */
   label: string | null;
+  /** Local-only workspace folder basename drawn under the spirit (window, CLI, Crew); null = none. Never sent. */
+  folder: string | null;
   /** Arena peer id of a remote spirit; null = a local hero. */
   peerId: string | null;
 }
@@ -78,7 +91,20 @@ export interface CodeOrb {
 }
 
 export type FxEvent =
-  | { type: 'strike'; heroId: number; foeId: number; style: StrikeStyle; x: number; z: number; facing: number; crit: boolean }
+  | {
+      type: 'strike';
+      heroId: number;
+      foeId: number;
+      style: StrikeStyle;
+      x: number;
+      z: number;
+      facing: number;
+      crit: boolean;
+      weapon: WeaponFamily;
+      technique: Technique;
+      /** Step within the three-hit combo: 0, 1, then 2 = finisher. */
+      combo: number;
+    }
   | { type: 'dash'; heroId: number; x: number; z: number; facing: number }
   | { type: 'spawn'; foeId: number; kind: FoeKind; x: number; z: number }
   | { type: 'harvest'; foeId: number; kind: FoeKind; x: number; z: number; value: number }
@@ -93,7 +119,25 @@ export type FxEvent =
   | { type: 'resume' }
   | { type: 'clash'; heroId: number; targetId: number; x: number; z: number; facing: number; damage: number; frost: boolean }
   | { type: 'charge'; heroId: number; charge: number }
-  | { type: 'contribution'; heroId: number | null; value: number };
+  | { type: 'contribution'; heroId: number | null; value: number }
+  | { type: 'whisper'; word: WhisperWord; foeId: number | null; x: number; z: number }
+  /** The screen side is computed by the renderer from the camera. */
+  | { type: 'headline'; word: HeadlineWord; x: number; z: number }
+  | { type: 'weaponShift'; heroId: number; from: WeaponFamily; to: WeaponFamily }
+  | { type: 'weaponClash'; heroId: number; targetId: number; x: number; z: number }
+  | {
+      type: 'peakAttack';
+      heroId: number;
+      targetId: number;
+      weapon: WeaponFamily;
+      attack: PeakAttackName;
+      charge: number;
+      hit: boolean;
+      x: number;
+      z: number;
+      facing: number;
+    }
+  | { type: 'knockout'; winnerId: number; loserId: number; x: number; z: number };
 
 export interface FxRecord {
   seq: number;
@@ -143,4 +187,10 @@ export interface World {
   roomHits: Record<string, number>;
   /** Active model id; styles local heroes when an event carries none. */
   model: string | null;
+  mode: WorldMode;
+  /** Caller-clock seconds of the last headline. */
+  headlineAt: number;
+  round: RoundTrack;
+  lastRound: RoundSummary | null;
+  replay: ReplayInfo | null;
 }

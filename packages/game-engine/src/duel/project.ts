@@ -22,6 +22,7 @@ const ACTIONS: Record<DuelAction, HeroAction> = {
   frost: 'strike',
   stagger: 'stagger',
   frozen: 'stagger',
+  clash: 'stagger',
 };
 interface SideView {
   hero: Hero;
@@ -49,6 +50,7 @@ function makeHero(world: World, side: DuelSide, local: boolean, opponent: DuelHu
     presence: 1,
     spirit: local ? 'pearl' : opponent.color,
     label: local ? null : opponent.ghost ? opponent.name : `@${opponent.handle}`,
+    folder: null,
     peerId: null,
   };
 }
@@ -67,6 +69,7 @@ export class DuelProjection {
     this.world = createWorld(seed);
     this.world.running = true;
     this.world.timeScale = 1;
+    this.world.mode = 'duel';
     // Look across the arena: the camera sits behind the local spirit, facing the opponent.
     this.world.march = you === 0 ? Math.PI / 2 : -Math.PI / 2;
     const a = makeHero(this.world, 0, you === 0, opponent);

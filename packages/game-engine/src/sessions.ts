@@ -40,6 +40,7 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
     presence: role === 'main' ? 1 : 0,
     spirit: null,
     label: null,
+    folder: null,
     peerId: null,
   };
   world.heroes.push(hero);

@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './show-types.js';
 export { GameEngine } from './engine.js';
 export { applyEvent, BOSS_EVERY_TOOL_EVENTS } from './events.js';
 export { applyCommand, foeAt, MAX_PRACTICE, type PlayerCommand } from './commands.js';

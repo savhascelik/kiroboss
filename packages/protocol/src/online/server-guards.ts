@@ -1,5 +1,6 @@
 import { STRIKE_STYLES, TOOL_CATEGORIES } from '../classify.js';
 import { isOnlineColor } from '../spirits.js';
+import { isWeaponFamily } from '../weapons.js';
 import { GHOST_HANDLE, isDuelResult, isDuelSnapshot } from './duel.js';
 import { hasExactKeys, hasForbiddenKey, isArrayOf, isBool, isInt, isNum, isRecord, matches, oneOf, type Rec } from './guard-kit.js';
 import {
@@ -84,7 +85,12 @@ const SERVER_SHAPES: Readonly<Record<ServerMessage['t'], Shape>> = {
   'duel.invite': (m) => only('duelId', 'from')(m) && duel(m) && isRoomMember(m.from),
   'duel.declined': (m) => only('duelId')(m) && duel(m),
   'duel.start': (m) =>
-    only('duelId', 'seed', 'you', 'opponent')(m) && duel(m) && isInt(m.seed, -(2 ** 32), 2 ** 32) && oneOf([0, 1], m.you) && isOpponent(m.opponent),
+    hasExactKeys(m, ['t', 'duelId', 'seed', 'you', 'opponent'], ['weapons']) &&
+    duel(m) &&
+    isInt(m.seed, -(2 ** 32), 2 ** 32) &&
+    oneOf([0, 1], m.you) &&
+    isOpponent(m.opponent) &&
+    (m.weapons === undefined || (Array.isArray(m.weapons) && m.weapons.length === 2 && m.weapons.every(isWeaponFamily))),
   'duel.state': (m) => only('duelId', 'snapshot')(m) && duel(m) && isDuelSnapshot(m.snapshot),
   'duel.end': (m) => only('duelId', 'result')(m) && duel(m) && isDuelResult(m.result),
   board: (m) => only('entries', 'you')(m) && isArrayOf(m.entries, BOARD_SIZE, isBoardEntry) && (m.you === null || isBoardEntry(m.you)),

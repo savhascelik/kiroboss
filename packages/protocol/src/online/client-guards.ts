@@ -1,5 +1,6 @@
 import { STRIKE_STYLES, TOOL_CATEGORIES } from '../classify.js';
 import { isOnlineColor } from '../spirits.js';
+import { isWeaponFamily } from '../weapons.js';
 import { isDuelInput } from './duel.js';
 import { hasExactKeys, hasForbiddenKey, isBool, isInt, isNum, isRecord, matches, oneOf, type Rec } from './guard-kit.js';
 import {
@@ -15,6 +16,9 @@ import {
 
 type Shape = (message: Rec) => boolean;
 const only = (...keys: string[]): Shape => (m) => hasExactKeys(m, ['t', ...keys]);
+/** Exact keys plus an optional duel `weapon`. */
+const armed = (...keys: string[]): Shape => (m) =>
+  hasExactKeys(m, ['t', ...keys], ['weapon']) && (m.weapon === undefined || isWeaponFamily(m.weapon));
 
 const CLIENT_SHAPES: Readonly<Record<ClientMessage['t'], Shape>> = {
   auth: (m) =>
@@ -29,9 +33,9 @@ const CLIENT_SHAPES: Readonly<Record<ClientMessage['t'], Shape>> = {
   'field.state': (m) => only('working', 'style')(m) && isBool(m.working) && oneOf(STRIKE_STYLES, m.style),
   'field.pulse': (m) => only('category')(m) && oneOf(TOOL_CATEGORIES, m.category),
   'field.hit': (m) => only('bossId', 'damage')(m) && matches(m.bossId, BOSS_ID_PATTERN) && isInt(m.damage, 1, 40),
-  'duel.request': (m) => only('to')(m) && matches(m.to, PEER_ID_PATTERN),
-  'duel.answer': (m) => only('duelId', 'accept')(m) && matches(m.duelId, DUEL_ID_PATTERN) && isBool(m.accept),
-  'duel.bot': only(),
+  'duel.request': (m) => armed('to')(m) && matches(m.to, PEER_ID_PATTERN),
+  'duel.answer': (m) => armed('duelId', 'accept')(m) && matches(m.duelId, DUEL_ID_PATTERN) && isBool(m.accept),
+  'duel.bot': armed(),
   'duel.input': (m) => only('duelId', 'input')(m) && matches(m.duelId, DUEL_ID_PATTERN) && isDuelInput(m.input),
   'duel.forfeit': (m) => only('duelId')(m) && matches(m.duelId, DUEL_ID_PATTERN),
   'score.submit': (m) => only('points', 'credits')(m) && isInt(m.points, 0, 1e9) && isNum(m.credits, 0, 1e7),

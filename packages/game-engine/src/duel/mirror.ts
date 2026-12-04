@@ -1,10 +1,13 @@
 import {
+  DEFAULT_DUEL_WEAPON,
   GHOST_NAME,
   type DuelInput,
   type DuelResult,
   type DuelSnapshot,
   type DuelStartMessage,
+  type WeaponFamily,
 } from '@kiro-boss/protocol';
+import type { ReplayPlayer } from '../show-types.js';
 import type { World } from '../types.js';
 import { DuelProjection } from './project.js';
 import type { DuelHud, DuelSession } from './session.js';
@@ -14,11 +17,13 @@ import type { DuelHud, DuelSession } from './session.js';
  */
 export class RemoteDuel implements DuelSession {
   readonly duelId: string;
+  readonly weapons: [WeaponFamily, WeaponFamily];
   private readonly view: DuelProjection;
   private ended: DuelResult | null = null;
   private lastTick = -1;
   constructor(start: DuelStartMessage, private readonly send: (input: DuelInput) => void) {
     this.duelId = start.duelId;
+    this.weapons = start.weapons ? [start.weapons[0], start.weapons[1]] : [DEFAULT_DUEL_WEAPON, DEFAULT_DUEL_WEAPON];
     const o = start.opponent;
     const ghost = o.kind === 'ghost';
     this.view = new DuelProjection(start.seed, start.you, {
@@ -53,5 +58,8 @@ export class RemoteDuel implements DuelSession {
     if (this.ended) return;
     this.ended = result;
     this.view.hud.hp = [result.hp[0], result.hp[1]];
+  }
+  knockoutReplay(): ReplayPlayer | null {
+    return null;
   }
 }

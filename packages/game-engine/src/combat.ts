@@ -1,3 +1,4 @@
+import { comboStep, techniqueForCategory, weaponForStyle } from '@kiro-boss/protocol';
 import { FOES, STYLES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
 import { allocId, distance, emit } from './world.js';
@@ -65,6 +66,9 @@ export function resolveStrike(world: World, hero: Hero, target: Foe): void {
     z: target.pos.z,
     facing: hero.facing,
     crit,
+    weapon: weaponForStyle(hero.style),
+    technique: techniqueForCategory(target.category),
+    combo: comboStep(hero.strikes),
   });
   damageFoe(world, target, damage, hero);
   if (spec.splash <= 0) return;

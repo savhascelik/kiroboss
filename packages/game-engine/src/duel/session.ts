@@ -1,14 +1,18 @@
 import {
+  DEFAULT_DUEL_WEAPON,
   GHOST_COLOR,
   GHOST_HANDLE,
   GHOST_NAME,
+  ghostWeapon,
   type DuelInput,
   type DuelResult,
   type DuelSide,
   type DuelSnapshot,
   type DuelStartMessage,
   type OnlineColor,
+  type WeaponFamily,
 } from '@kiro-boss/protocol';
+import type { ReplayPlayer } from '../show-types.js';
 import { TICK } from '../tuning.js';
 import type { World } from '../types.js';
 import { RemoteDuel } from './mirror.js';
@@ -28,22 +32,28 @@ export interface DuelSession {
   readonly world: World;
   readonly hud: DuelHud;
   readonly result: DuelResult | null;
+  /** Weapons by side. */
+  readonly weapons: [WeaponFamily, WeaponFamily];
   input(input: DuelInput): void;
   advance(dt: number): void;
   /** Remote duels only; a no-op for local ones. */
   applySnapshot(snapshot: DuelSnapshot): void;
   /** Remote end message. */
   finish(result: DuelResult): void;
+  /** Slow-motion replay of the final blow; null unless the duel ended by knockout. */
+  knockoutReplay(): ReplayPlayer | null;
 }
 /** Runs DuelSim locally at a fixed 60 Hz with the Duel Champion Ghost on side 1. */
 class GhostDuel implements DuelSession {
   readonly duelId: string;
+  readonly weapons: [WeaponFamily, WeaponFamily];
   private readonly sim: DuelSim;
   private readonly view: DuelProjection;
   private accumulator = 0;
-  constructor(seed: number) {
+  constructor(seed: number, weapon: WeaponFamily) {
     this.duelId = `dlocal${seed >>> 0}`;
-    this.sim = new DuelSim({ seed, ghost: 1 });
+    this.weapons = [weapon, ghostWeapon(seed)];
+    this.sim = new DuelSim({ seed, ghost: 1, weapons: this.weapons });
     this.view = new DuelProjection(seed, 0, { handle: GHOST_HANDLE, name: GHOST_NAME, color: GHOST_COLOR, ghost: true });
     this.view.apply(this.sim.snapshot());
   }
@@ -72,10 +82,13 @@ class GhostDuel implements DuelSession {
   }
   applySnapshot(): void {}
   finish(): void {}
+  knockoutReplay(): ReplayPlayer | null {
+    return null;
+  }
 }
 /** Local duel against the Duel Champion Ghost (side 1), with zero wait and zero network. */
-export function createGhostDuel(seed: number): DuelSession {
-  return new GhostDuel(seed);
+export function createGhostDuel(seed: number, weapon: WeaponFamily = DEFAULT_DUEL_WEAPON): DuelSession {
+  return new GhostDuel(seed, weapon);
 }
 /** Mirrors a server-run duel: applies snapshots and sends this side's inputs. */
 export function createRemoteDuel(start: DuelStartMessage, send: (input: DuelInput) => void): DuelSession {
