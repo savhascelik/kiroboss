@@ -1,7 +1,7 @@
 {
   "name": "@kiro-boss/extension",
   "displayName": "Kiro Boss",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "type": "module",
   "description": "An autumn pumpkin-field action show that plays while Kiro works.",

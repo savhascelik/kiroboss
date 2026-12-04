@@ -2,7 +2,7 @@
 
 A calm action show for Kiro IDE. While Kiro works on a prompt, every hook event grows something out of an endless autumn pumpkin field and the Kiro hero cuts it down. When Kiro stops, the field comes to rest.
 
-Status: 1.5.0. The extension, the hook recorder, the browser showcase and the online arena server (boss.flownie.com) are complete.
+Status: 1.5.1. The extension, the hook recorder, the browser showcase and the online arena server (boss.flownie.com) are complete.
 
 ## Install the extension
 
@@ -10,10 +10,10 @@ Kiro Boss is published on Open VSX: [open-vsx.org/extension/savhascelik/kiro-bos
 
 ```sh
 pnpm install
-pnpm package      # builds everything, then writes kiro-boss-1.5.0.vsix at the repo root
+pnpm package      # builds everything, then writes kiro-boss-1.5.1.vsix at the repo root
 ```
 
-In Kiro IDE run **Extensions: Install from VSIX...** and pick `kiro-boss-1.5.0.vsix`.
+In Kiro IDE run **Extensions: Install from VSIX...** and pick `kiro-boss-1.5.1.vsix`.
 
 ## Use it
 

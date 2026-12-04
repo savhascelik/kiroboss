@@ -4,7 +4,7 @@ inclusion: always
 
 # Product: Kiro Boss
 
-Kiro Boss is a Kiro IDE extension (v1.5.0, publisher `savhascelik`, name `kiro-boss`) that plays a calm, noble action show in a side panel while Kiro works on a prompt, and pauses gracefully when Kiro stops.
+Kiro Boss is a Kiro IDE extension (v1.5.1, publisher `savhascelik`, name `kiro-boss`) that plays a calm, noble action show in a side panel while Kiro works on a prompt, and pauses gracefully when Kiro stops.
 
 ## Spirit
 

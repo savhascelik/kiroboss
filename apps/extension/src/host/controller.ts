@@ -140,7 +140,7 @@ export class Controller implements vscode.Disposable {
   private initState(view: ArenaView): InitState {
     const stored = this.context.globalState.get<boolean>(DEMO_KEY);
     return {
-      version: String(this.context.extension.packageJSON.version ?? '1.5.0'),
+      version: String(this.context.extension.packageJSON.version ?? '1.5.1'),
       credits: this.credits.view,
       model: this.models.ide,
       muted: this.muted,

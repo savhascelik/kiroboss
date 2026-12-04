@@ -1,6 +1,6 @@
 {
   "name": "@kiro-boss/showcase",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "type": "module",
   "description": "Browser preview of the Kiro Boss visual core, driven by a simulated Kiro stream.",
