@@ -14,7 +14,8 @@ Until the hook is installed, demo mode plays a simulated stream with a manual mo
 
 | Command | What it does |
 | --- | --- |
-| Kiro Boss: Open Full Arena Tab | Opens the arena in a full-size editor tab |
+| Kiro Boss: Open Full Arena Tab | Opens the arena in a full-size editor tab, or reveals it where it is |
+| Kiro Boss: Open Arena in New Window | Moves the arena tab into its own window for a second screen; where the editor has no such command, drag the tab out |
 | Kiro Boss: Install Hook | Shows the setup card with the paths to install |
 | Kiro Boss: Remove Hook | Deletes the hook file and the recorder copy; the data folder `~/.kiro/kiro-boss/` stays |
 | Kiro Boss: Toggle Sound | Mutes or unmutes the synthesized sound (muted at first) |
@@ -22,8 +23,11 @@ Until the hook is installed, demo mode plays a simulated stream with a manual mo
 
 ## In the arena
 
-- Other open Kiro windows, CLI sessions and Crew subagents join as their own characters.
-- The hero's strike style follows the active Kiro model and changes the moment you switch models.
+- Other open Kiro windows, CLI sessions and Crew subagents join as their own characters, each in a stable color of its own with its workspace folder name under the spirit. Folder names stay on your machine.
+- The hero's weapon follows the active Kiro model: Opus a frost hammer, Sonnet a crescent blade, Haiku and Lite twin daggers, Auto and unknown models a frost lance. Switching models plays a short transformation. The tool category picks the technique (write combo, read probe, shell dash cut, web throw, mcp spectral weapon, workflow ice pillars); a passing test makes the weapon glow for a few strikes.
+- A small word (write, read, shell, web, mcp, workflow, test) appears next to each new pumpkin. It is on by default; turn it off with `kiroBoss.whispers`. Big moments get one large word, at most one every 4 seconds: BOSS, CRITICAL, COMMIT, FAILED, HARVEST, CLASH, FROZEN, K.O.
+- When Kiro stops, a short replay of the round's best moment plays, then a quiet card with this round's Code, efficiency and best combo. Click or Esc skips.
+- A hidden or unfocused view drops to 30 fps; the side panel draws without bloom; on battery power bloom is off where the webview reports it.
 - Click a pumpkin to mark it, plant practice seeds, or press Space for a frost nova. Toys never add Code.
 - Code comes only from harvesting what Kiro's real work spawns. In a git repository, line and commit contributions are added when Kiro stops; elsewhere, write tools count the lines they write. Only numbers are kept, never content.
 - Efficiency is Code per 100 Kiro credits.
@@ -37,16 +41,17 @@ Kiro hooks carry no billing data, so the credits shown here are **model-weighted
 The network is off by default. Open the online panel, type a handle, pick a spirit color and press **Sign In**. Your Ed25519 key stays in the editor's secret storage.
 
 - **Shared online field:** up to 8 developers per room. You are the pearl white spirit; the others appear in their chosen colors with an `@handle` label and help cut pumpkins and the room boss.
-- **1v1 spirit duel:** click another player's spirit or the Duel button in the member list. Blade strikes, and frost lances powered by pumpkin harvest. **Duel the Ghost** starts a duel against the Duel Champion Ghost at once, with or without the network.
+- **1v1 spirit duel:** click another player's spirit or the Duel button in the member list. Pick your weapon before each duel: reach beats speed, speed beats area, area beats reach. Strikes that land together clash and push both spirits back; pumpkin harvest charges a weapon-specific peak attack. **Duel the Ghost** starts a duel against the Duel Champion Ghost at once, with or without the network.
 - **Leaderboard:** worldwide ranking by Code per 100 credits.
 
-Only your handle, public key, spirit color, working state, strike style, tool categories, room boss damage, duel inputs and cumulative Code and credit totals go to `wss://boss.flownie.com/ws`. Code, prompts, file names, paths and tool input or output never leave your machine.
+Only your handle, public key, spirit color, working state, strike style, duel weapon, tool categories, room boss damage, duel inputs and cumulative Code and credit totals go to `wss://boss.flownie.com/ws`. Code, prompts, file names, paths and tool input or output never leave your machine.
 
 ## Settings
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `kiroBoss.creditBudget` | `100` | Session budget in model-weighted estimated credits |
+| `kiroBoss.whispers` | `true` | Show a small word next to each new pumpkin |
 | `kiroBoss.arenaUrl` | `wss://boss.flownie.com/ws` | Online arena address, used only after Sign-In |
 
 ## Independent community extension

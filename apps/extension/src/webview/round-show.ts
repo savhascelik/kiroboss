@@ -24,6 +24,8 @@ export class RoundShow {
   private player: ReplayPlayer | null = null;
   private cardLeft = 0;
   private cardKey = '';
+  /** The card waits while the view is hidden or a duel is shown. */
+  private cardWaiting = false;
   private readonly tag: HTMLButtonElement;
   private readonly card: HTMLElement;
   constructor(stage: HTMLElement, overlay: HTMLElement) {
@@ -63,7 +65,7 @@ export class RoundShow {
       this.close();
       this.player = visible ? engine.roundReplay() : null;
       this.tag.hidden = this.player === null;
-      if (!this.player) this.openCard();
+      this.cardWaiting = this.player === null;
     }
     if (world.running) {
       this.close();
@@ -74,7 +76,14 @@ export class RoundShow {
       if (!this.player.done) return this.player.world;
       this.skip();
     }
-    if (!this.card.hidden) {
+    if (this.cardWaiting && visible) {
+      this.cardWaiting = false;
+      this.openCard();
+    }
+    if (!this.card.hidden && !visible) {
+      this.hideCard();
+      this.cardWaiting = true;
+    } else if (!this.card.hidden) {
       this.cardLeft -= dt;
       if (this.cardLeft <= 0) this.hideCard();
       else if (last) this.fill(last);
@@ -86,7 +95,7 @@ export class RoundShow {
     if (!this.player) return;
     this.player = null;
     this.tag.hidden = true;
-    this.openCard();
+    this.cardWaiting = true;
   }
   private openCard(): void {
     this.cardLeft = CARD_SECONDS;
@@ -115,6 +124,7 @@ export class RoundShow {
   }
   private close(): void {
     this.player = null;
+    this.cardWaiting = false;
     this.tag.hidden = true;
     this.hideCard();
   }
