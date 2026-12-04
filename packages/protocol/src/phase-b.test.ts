@@ -132,13 +132,14 @@ describe('handle rules', () => {
     expect(handleProblem('аdmin')).toBe('lookalike');
     expect(handleProblem('ada\u200b')).toBe('lookalike');
     expect(handleProblem('sh1t-coder')).toBe('profanity');
+    expect(handleProblem('n4zi')).toBe('profanity');
     expect(handleProblem('a$$')).toBe('invalid');
     expect(handleProblem('Ada')).toBe('invalid');
     expect(handleProblem('ab')).toBe('invalid');
   });
 
   it('lets ordinary handles through', () => {
-    for (const h of ['ada', 'grace-hopper', 'dev-455-3', 'pumpkin_fan', 'frost99', 'class-act', 'steady', 'model-maker', 'sharp']) {
+    for (const h of ['ada', 'grace-hopper', 'dev-455-3', 'pumpkin_fan', 'frost99', 'class-act', 'steady', 'model-maker', 'sharp', 'nazim', 'nazif', 'nazife']) {
       expect(handleProblem(h), h).toBeNull();
     }
     expect(handleSkeleton('K1-I-R0')).toBe('kiro');

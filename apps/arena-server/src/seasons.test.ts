@@ -34,6 +34,19 @@ describe('seasons', () => {
     expect(existsSync(join(dir, 'leaderboard.json.pre-migration'))).toBe(true);
   });
 
+  it('gives a migrated 1.0.0 handle a default public profile', async () => {
+    const dataDir = tempDir();
+    writeFileSync(join(dataDir, 'leaderboard.json'), JSON.stringify({ 'old-hand': { points: 5000, credits: 100, updatedAt: 5 } }), 'utf8');
+    const ts = await startServer({ dataDir });
+    const profile = await api(ts.server.port, '/api/profile/old-hand');
+    const missing = await api(ts.server.port, '/api/profile/never-played');
+    await ts.stop();
+    expect(profile.status).toBe(200);
+    expect(profile.body).toMatchObject({ handle: 'old-hand', color: 'amber', state: 'offline', bosses: 0, duels: { won: 0, lost: 0, drawn: 0 } });
+    expect(profile.body.all).toMatchObject({ points: 5000 });
+    expect(missing.status).toBe(404);
+  });
+
   it('archives the running season when the configured one is newer', () => {
     const dir = tempDir();
     const first = new Leaderboard(dir);

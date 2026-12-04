@@ -30,10 +30,10 @@ const RESERVED_EXACT = ['root', 'owner', 'mod', 'mods', 'server', 'bot', 'ghost'
 /** A small built-in list, ROT13-encoded so the source stays readable. */
 const rot13 = (s: string) => s.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97));
 const PROFANE_PARTS = [
-  'shpx', 'fuvg', 'phag', 'ovgpu', 'jubre', 'fyhg', 'avttre', 'avttn', 'snttbg', 'ergneq', 'cbea', 'anmv', 'uvgyre',
+  'shpx', 'fuvg', 'phag', 'ovgpu', 'jubre', 'fyhg', 'avttre', 'avttn', 'snttbg', 'ergneq', 'cbea', 'uvgyre',
   'nffubyr', 'onfgneq', 'chffl', 'qvpxurnq', 'pbpxfhpx', 'zbgureshpx', 'jnaxre',
 ].map(rot13);
-const PROFANE_EXACT = ['nff', 'qvpx', 'pbpx', 'snt', 'encr', 'xvxr', 'fcvp', 'gjng', 'jnax', 'gvgf', 'cvff'].map(rot13);
+const PROFANE_EXACT = ['nff', 'qvpx', 'pbpx', 'snt', 'encr', 'xvxr', 'fcvp', 'gjng', 'jnax', 'gvgf', 'cvff', 'anmv'].map(rot13);
 
 const RESERVED_PART_SKELETONS = RESERVED_PARTS.map(handleSkeleton);
 const RESERVED_EXACT_FOLDED = new Set([...RESERVED_EXACT, GHOST_HANDLE].map(folded));

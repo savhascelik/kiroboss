@@ -56,14 +56,18 @@ export class RoomHub {
     if (!used.has(wanted)) return wanted;
     return ONLINE_COLORS.find((c) => !used.has(c)) ?? wanted;
   }
-  /** Seats `peer`, or re-sends the room state when it is already seated. */
-  join(peer: Peer): void {
+  /**
+   * Seats `peer`, or re-sends the room state when it is already seated.
+   * A `solo` peer (a hidden handle) gets a private room of its own, so no
+   * room-mate ever sees its handle or color.
+   */
+  join(peer: Peer, solo = false): void {
     const current = this.room(peer);
     if (current) {
       peer.send({ t: 'room.state', room: current.id, members: [...current.members.values()].map(memberOf) });
       return;
     }
-    const room = this.firstFree();
+    const room = solo ? this.create(`solo-${peer.id}`) : this.firstFree();
     peer.color = this.pickColor(room, peer.color);
     peer.roomId = room.id;
     room.members.set(peer.id, peer);
@@ -71,6 +75,13 @@ export class RoomHub {
     this.send(room, { t: 'room.member', member: memberOf(peer) }, peer);
     const boss = room.boss.announce();
     if (boss) peer.send(boss);
+  }
+  /** Moves a seated peer between a shared and a private room when its visibility changed. */
+  reseat(peer: Peer, solo: boolean): void {
+    const room = this.room(peer);
+    if (!room || room.id.startsWith('solo-') === solo) return;
+    this.leave(peer);
+    this.join(peer, solo);
   }
   leave(peer: Peer): void {
     const room = this.room(peer);

@@ -93,6 +93,10 @@ export class Arena {
     this.hub.playerChanged(handle);
   }
 
+  private hiddenPeer(p: Peer | null): boolean {
+    return !!p?.handle && !this.view.listed(p.handle);
+  }
+
   /** Spectators get the result; player-versus-player results count toward both profiles. */
   private duelEnded(duel: DuelInfo, result: DuelResult): void {
     const [a, b] = duel.sides;
@@ -116,8 +120,12 @@ export class Arena {
     if (!handle) return this.fail(peer, 'not-authenticated');
     const { limits } = peer;
     switch (m.t) {
-      case 'visibility.set':
-        return this.fail(peer, this.desk.visibility(peer, m));
+      case 'visibility.set': {
+        const failed = this.desk.visibility(peer, m);
+        // Hidden handles sit alone; going public seats them in a shared room again.
+        if (!failed) for (const p of this.presence.peers(handle)) this.rooms.reseat(p, !this.view.listed(handle));
+        return this.fail(peer, failed);
+      }
       case 'pair.begin':
         return this.fail(peer, this.desk.begin(peer));
       case 'pair.grant':
@@ -127,7 +135,7 @@ export class Arena {
       case 'pair.revoke':
         return this.fail(peer, this.desk.revoke(peer, m));
       case 'room.join':
-        return this.rooms.join(peer);
+        return this.rooms.join(peer, !this.view.listed(handle));
       case 'room.leave':
         return this.rooms.leave(peer);
       case 'field.state':
@@ -147,6 +155,8 @@ export class Arena {
       }
       case 'duel.request':
         if (!limits.duelRequests.take()) return peer.rateLimited();
+        // A hidden player is never a duel target; it sits in a private room, and this covers any race.
+        if (this.hiddenPeer(this.rooms.neighbour(peer, m.to))) return this.fail(peer, 'not-in-room');
         return this.fail(peer, this.duels.request(peer, m.to, m.weapon));
       case 'duel.answer':
         return this.fail(peer, this.duels.answer(peer, m.duelId, m.accept, m.weapon));

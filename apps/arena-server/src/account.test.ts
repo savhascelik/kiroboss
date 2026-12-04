@@ -18,6 +18,7 @@ async function client(port: number) {
   open.push(c);
   return c;
 }
+const settle = () => new Promise((done) => setTimeout(done, 200));
 afterEach(async () => {
   for (const c of open.splice(0)) c.close();
   await ts?.stop();
@@ -117,6 +118,43 @@ describe('visibility', () => {
     c.send({ t: 'visibility.set', visibility: 'public' });
     await c.next('account');
     expect((await api(port, `/api/profile/${shy}`)).body.handle).toBe(shy);
+  });
+});
+
+describe('hidden players in rooms', () => {
+  it('seats a hidden handle alone, so room-mates never see it, and refuses duels aimed at it', async () => {
+    const port = await server();
+    const shy = freshHandle('shy');
+    const mate = await TestClient.joined(port, freshHandle('mate'));
+    open.push(mate);
+    const c = await client(port);
+    await c.auth(shy);
+    c.send({ t: 'visibility.set', visibility: 'hidden' });
+    await c.next('account');
+    c.send({ t: 'room.join' });
+    const solo = await c.next('room.state');
+    expect(solo.members.map((m) => m.handle)).toEqual([shy]);
+    c.send({ t: 'field.state', working: true, style: 'blade' });
+    c.send({ t: 'field.pulse', category: 'write' });
+    await settle();
+    for (const m of mate.inbox) expect(JSON.stringify(m)).not.toContain(shy);
+    // Going public seats it with others; going hidden again moves it out.
+    c.send({ t: 'visibility.set', visibility: 'public' });
+    expect((await c.next('room.state', 4000, (m) => m.members.length === 2)).members.map((m) => m.handle)).toContain(shy);
+    expect((await mate.next('room.member')).member.handle).toBe(shy);
+    c.send({ t: 'visibility.set', visibility: 'hidden' });
+    expect((await mate.next('room.left')).peerId).toBe(c.peerId);
+    expect((await c.next('room.state', 4000, (m) => m.room.startsWith('solo-'))).members).toHaveLength(1);
+    mate.send({ t: 'duel.request', to: c.peerId });
+    expect(await mate.error()).toBe('not-in-room');
+    const late = await client(port);
+    await late.auth(freshHandle('late'));
+    late.send({ t: 'room.join' });
+    c.send({ t: 'field.pulse', category: 'shell' });
+    await settle();
+    // Once hidden again, nothing about the handle reaches a room-mate, old or new.
+    for (const m of [...late.inbox, ...mate.inbox]) expect(JSON.stringify(m)).not.toContain(shy);
+    expect(late.inbox.some((m) => m.t === 'room.state')).toBe(true);
   });
 });
 

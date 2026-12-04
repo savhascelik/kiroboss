@@ -1,4 +1,5 @@
 import {
+  BOARD_SCOPES,
   BOARD_SIZE,
   coarseTime,
   GHOST_COLOR,
@@ -105,20 +106,26 @@ export class PublicView implements WatchSource {
     return { rank: ranked ?? null, points: entry?.points ?? 0, efficiency: entry?.efficiency ?? 0 };
   }
 
+  /** A handle from before Phase B: no profile record yet, but a live owner key or board totals. */
+  private known(handle: string): boolean {
+    const { board, handles } = this.deps;
+    return handles.ownerKey(handle) !== null || BOARD_SCOPES.some((scope) => board.entry(handle, scope) !== null);
+  }
+
   /** The public profile, or null for unknown, hidden and banned handles alike. */
   profile(handle: string): PublicProfile | null {
-    const { profiles, presence } = this.deps;
+    const { profiles, presence, handles } = this.deps;
     const record = profiles.get(handle);
-    if (!record || !this.listed(handle)) return null;
+    if (!this.listed(handle) || (!record && !this.known(handle))) return null;
     return {
       handle,
-      color: presence.color(handle) ?? record.color,
+      color: presence.color(handle) ?? record?.color ?? 'amber',
       state: presence.state(handle) ?? 'offline',
       all: this.stats(handle, 'all'),
       season: this.stats(handle, 'season'),
-      bosses: record.roomBosses + record.localBosses,
-      duels: { won: record.won, lost: record.lost, drawn: record.drawn },
-      since: coarseTime(record.firstSeen, DAY_MS),
+      bosses: record ? record.roomBosses + record.localBosses : 0,
+      duels: { won: record?.won ?? 0, lost: record?.lost ?? 0, drawn: record?.drawn ?? 0 },
+      since: coarseTime(record?.firstSeen ?? handles.since(handle), DAY_MS),
     };
   }
 }
