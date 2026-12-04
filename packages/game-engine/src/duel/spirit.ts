@@ -9,8 +9,10 @@ import {
   type WeaponFamily,
 } from '@kiro-boss/protocol';
 import type { RngState } from '../rng.js';
+import { startDodge, stepDodge } from './dodge.js';
+import { holdSpacing } from './moves.js';
 import { findPumpkin, nearestRipe } from './pumpkins.js';
-import { releasePeak, strikeAt, strikeOpponent } from './strikes.js';
+import { releasePeak, stepWindup, strikeAt, strikeOpponent } from './strikes.js';
 import { DUEL_TUNING, GHOST, type BrainStyle } from './tuning.js';
 
 export type Intent = { kind: 'none' } | { kind: 'point'; x: number; z: number } | { kind: 'opponent' } | { kind: 'pumpkin'; id: number };
@@ -41,8 +43,15 @@ export interface SpiritState {
   weapon: WeaponFamily;
   reach: number;
   strikeCooldown: number;
-  /** A melee strike on the opponent waiting out the clash window. */
-  pending: { tick: number; damage: number } | null;
+  /** A melee strike on the opponent winding up since tick `since`. */
+  windup: { since: number; damage: number } | null;
+  /** A wound-up strike waiting out the clash window; `since` is its wind-up start. */
+  pending: { tick: number; damage: number; since: number } | null;
+  dodgeCd: number;
+  /** Tick the last dodge began (far in the past when none). */
+  dodgeStartTick: number;
+  dodgeX: number;
+  dodgeZ: number;
   /** Set for brain-driven sides (ghost); null = player-driven with auto takeover. */
   brain: BrainStyle | null;
 }
@@ -94,7 +103,12 @@ export function createSpirit(side: DuelSide, brain: BrainStyle | null, playStart
     weapon,
     reach: spec.reach,
     strikeCooldown: spec.cooldown + (ghost ? GHOST.strikeCooldownBonus : 0),
+    windup: null,
     pending: null,
+    dodgeCd: 0,
+    dodgeStartTick: -1e9,
+    dodgeX: 0,
+    dodgeZ: 0,
     brain,
   };
 }
@@ -104,11 +118,15 @@ export function emitFx(state: DuelState, fx: DuelFx): void {
   if (state.fx.length > 32) state.fx.splice(0, state.fx.length - 32);
 }
 
-/** Turns a player input into an intent: chase the opponent, harvest a pumpkin, or go to a point. */
+/** Turns a player input into an intent (chase the opponent, harvest a pumpkin, go to a point), frost or a dodge. */
 export function applyInput(state: DuelState, s: SpiritState, input: DuelInput): void {
   s.lastInput = state.time;
   if (input.kind === 'frost') {
     s.frostQueued = true;
+    return;
+  }
+  if (input.kind === 'dodge') {
+    startDodge(state, s, input.x, input.z);
     return;
   }
   const foe = state.spirits[1 - s.side]!;
@@ -125,14 +143,17 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
   s.dashCd = Math.max(0, s.dashCd - dt);
   s.dashT = Math.max(0, s.dashT - dt);
   s.actionT = Math.max(0, s.actionT - dt);
+  s.dodgeCd = Math.max(0, s.dodgeCd - dt);
   if (s.frozen > 0) {
     s.frozen = Math.max(0, s.frozen - dt);
     s.action = 'frozen';
+    s.windup = null;
     return;
   }
   if (s.stagger > 0) {
     s.stagger = Math.max(0, s.stagger - dt);
     s.action = 'stagger';
+    s.windup = null;
     return;
   }
   if (s.lock > 0) {
@@ -140,6 +161,7 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
     s.action = 'clash';
     return;
   }
+  if (stepDodge(state, s, dt) || stepWindup(state, s)) return;
   if (s.frostQueued) releasePeak(state, s);
   const foe = state.spirits[1 - s.side]!;
   let tx: number;
@@ -147,6 +169,7 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
   let melee = true;
   const intent = s.intent;
   if (intent.kind === 'opponent') {
+    if (s.strikeCd > 0) return holdSpacing(state, s, foe, dt);
     tx = foe.x;
     tz = foe.z;
   } else if (intent.kind === 'pumpkin') {
@@ -201,28 +224,4 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
 
 function settle(s: SpiritState): void {
   if (s.actionT <= 0) s.action = 'idle';
-}
-
-/** Soft arena edge and spirit separation. Nothing marks the edge; the fog hides it. */
-export function constrain(state: DuelState, dt: number): void {
-  const k = Math.min(1, DUEL_TUNING.pushBack * dt);
-  for (const s of state.spirits) {
-    const r = Math.hypot(s.x, s.z);
-    if (r > DUEL_RULES.arenaRadius) {
-      const scale = (r - (r - DUEL_RULES.arenaRadius) * k) / r;
-      s.x *= scale;
-      s.z *= scale;
-    }
-  }
-  const [a, b] = state.spirits;
-  const d = Math.hypot(b.x - a.x, b.z - a.z);
-  if (d < DUEL_TUNING.separation && d > 1e-6) {
-    const push = (DUEL_TUNING.separation - d) / 2;
-    const nx = (b.x - a.x) / d;
-    const nz = (b.z - a.z) / d;
-    a.x -= nx * push;
-    a.z -= nz * push;
-    b.x += nx * push;
-    b.z += nz * push;
-  }
 }

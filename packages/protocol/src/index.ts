@@ -6,6 +6,7 @@ export * from './weapons.js';
 export * from './words.js';
 export * from './online/duel.js';
 export * from './online/duel-weapons.js';
+export * from './online/duel-moves.js';
 export * from './online/messages.js';
 export * from './online/guard-kit.js';
 export * from './online/client-guards.js';

@@ -1,4 +1,4 @@
-import { DUEL_CLASH, DUEL_RULES, DUEL_WEAPONS, duelDamage, PEAK_ATTACKS, strikesClash } from '@kiro-boss/protocol';
+import { DUEL_CLASH, DUEL_MOVES, DUEL_RULES, DUEL_WEAPONS, duelDamage, PEAK_ATTACKS, strikesClash } from '@kiro-boss/protocol';
 import { emitFx, type DuelState, type SpiritState } from './spirit.js';
 import { DUEL_TUNING } from './tuning.js';
 
@@ -49,11 +49,42 @@ export function strikeAt(s: SpiritState): void {
   s.actionT = DUEL_TUNING.strikeShow;
 }
 
-/** A melee strike on the opponent waits DUEL_CLASH.windowTicks for an answering strike before it lands. */
+/** A melee strike on the opponent winds up first; the cooldown runs from the wind-up's start. */
 export function strikeOpponent(state: DuelState, s: SpiritState): void {
-  strikeAt(s);
+  s.strikeCd = s.strikeCooldown;
+  s.action = 'windup';
+  s.actionT = 0;
   const foe = opponentOf(state, s);
-  s.pending = { tick: state.tick, damage: duelDamage(DUEL_WEAPONS[s.weapon].damage, s.weapon, foe.weapon) };
+  s.windup = { since: state.tick, damage: duelDamage(DUEL_WEAPONS[s.weapon].damage, s.weapon, foe.weapon) };
+}
+
+/**
+ * Holds a winding-up spirit in place, facing its opponent. When the wind-up ends the swing starts
+ * and waits DUEL_CLASH.windowTicks for an answering strike before it lands. Returns false when idle.
+ */
+export function stepWindup(state: DuelState, s: SpiritState): boolean {
+  const w = s.windup;
+  if (!w) return false;
+  const foe = opponentOf(state, s);
+  s.facing = Math.atan2(foe.x - s.x, foe.z - s.z);
+  if (state.tick - w.since < DUEL_MOVES.windupTicks) {
+    s.action = 'windup';
+    return true;
+  }
+  s.windup = null;
+  s.action = 'strike';
+  s.actionT = DUEL_TUNING.strikeShow;
+  s.pending = { tick: state.tick, damage: w.damage, since: w.since };
+  return true;
+}
+
+/** A strike the target dodged after its wind-up began: a miss, and a perfect dodge counters with frost. */
+function dodged(state: DuelState, attacker: SpiritState, target: SpiritState): void {
+  const perfect = state.tick - target.dodgeStartTick <= DUEL_MOVES.perfectWindowTicks;
+  emitFx(state, { kind: 'dodge', by: target.side, perfect });
+  if (!perfect) return;
+  attacker.stagger = Math.max(attacker.stagger, DUEL_MOVES.perfectStagger);
+  hit(state, target, DUEL_MOVES.counterDamage, true, DUEL_MOVES.counterFreeze);
 }
 
 function clash(state: DuelState): void {
@@ -76,7 +107,10 @@ function clash(state: DuelState): void {
   emitFx(state, { kind: 'clash' });
 }
 
-/** After both sides stepped: two strikes inside the window lock weapons, an unanswered one lands. */
+/**
+ * After both sides stepped: two strikes inside the window lock weapons; an unanswered one lands,
+ * unless its target dodged after the wind-up began.
+ */
 export function resolveStrikes(state: DuelState): void {
   const [a, b] = state.spirits;
   if (a.pending && b.pending && strikesClash(a.pending.tick, b.pending.tick)) return clash(state);
@@ -84,6 +118,8 @@ export function resolveStrikes(state: DuelState): void {
     const pending = s.pending;
     if (!pending || state.tick - pending.tick < DUEL_CLASH.windowTicks) continue;
     s.pending = null;
-    hit(state, s, pending.damage, false, 0);
+    const target = opponentOf(state, s);
+    if (target.dodgeStartTick >= pending.since) dodged(state, s, target);
+    else hit(state, s, pending.damage, false, 0);
   }
 }

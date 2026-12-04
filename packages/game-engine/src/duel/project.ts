@@ -28,7 +28,10 @@ const ACTIONS: Record<DuelAction, HeroAction> = {
   stagger: 'stagger',
   frozen: 'stagger',
   clash: 'stagger',
+  windup: 'strike',
+  dodge: 'dodge',
 };
+const swinging = (a: DuelAction) => a === 'windup' || a === 'strike' || a === 'frost';
 interface SideView {
   hero: Hero;
   /** Seconds into the current swing, or -1. */
@@ -138,8 +141,8 @@ export class DuelProjection {
   private applySide(side: DuelSide, snap: DuelSpiritSnap): void {
     const view = this.sides[side];
     const prev = view.last;
-    const attacking = snap.action === 'strike' || snap.action === 'frost';
-    if (attacking && (!prev || (prev.action !== 'strike' && prev.action !== 'frost'))) {
+    // The wind-up starts the drawn swing; the strike that follows it continues the same swing.
+    if (swinging(snap.action) && (!prev || !swinging(prev.action))) {
       view.swing = 0;
       view.hero.strikes += 1;
     }

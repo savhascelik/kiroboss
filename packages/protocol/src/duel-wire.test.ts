@@ -78,6 +78,19 @@ describe('duel snapshots with clash and peak attacks', () => {
     expect(isServerMessage(state([{ kind: 'clash', by: 0 }]))).toBe(false);
   });
 
+  it('accepts the wind-up and dodge actions and the dodge effect', () => {
+    const snap = snapshot([{ kind: 'dodge', by: 1, perfect: true }, { kind: 'dodge', by: 0, perfect: false }]) as DuelSnapshot;
+    snap.spirits = [{ ...spirit, action: 'windup' }, { ...spirit, x: 1, action: 'dodge' }];
+    expect(isServerMessage({ t: 'duel.state', duelId, snapshot: snap })).toBe(true);
+  });
+
+  it('rejects a dodge effect without perfect, with a bad side or an extra key', () => {
+    expect(isServerMessage(state([{ kind: 'dodge', by: 0 }]))).toBe(false);
+    expect(isServerMessage(state([{ kind: 'dodge', by: 2, perfect: true }]))).toBe(false);
+    expect(isServerMessage(state([{ kind: 'dodge', by: 0, perfect: 1 }]))).toBe(false);
+    expect(isServerMessage(state([{ kind: 'dodge', by: 0, perfect: true, x: 1 }]))).toBe(false);
+  });
+
   it('keeps the typed snapshot shape', () => {
     const typed: DuelSnapshot = snapshot([{ kind: 'clash' }]) as DuelSnapshot;
     expect(typed.spirits[0].action).toBe('clash');

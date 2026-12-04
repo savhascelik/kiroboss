@@ -28,9 +28,10 @@ export const DUEL_RULES = {
 } as const;
 
 export type DuelSide = 0 | 1;
-export type DuelInput = { kind: 'aim'; x: number; z: number } | { kind: 'frost' };
-/** `clash`: weapons locked after two strikes landed at the same moment. */
-export const DUEL_ACTIONS = ['idle', 'run', 'dash', 'strike', 'frost', 'stagger', 'frozen', 'clash'] as const;
+/** `dodge`: a quick evasive burst toward (x, z), or away from the opponent when aimed at it. */
+export type DuelInput = { kind: 'aim'; x: number; z: number } | { kind: 'frost' } | { kind: 'dodge'; x: number; z: number };
+/** `clash`: weapons locked after two strikes landed at the same moment. `windup`: a strike about to swing. */
+export const DUEL_ACTIONS = ['idle', 'run', 'dash', 'strike', 'frost', 'stagger', 'frozen', 'clash', 'windup', 'dodge'] as const;
 export type DuelAction = (typeof DUEL_ACTIONS)[number];
 
 export interface DuelSpiritSnap {
@@ -56,6 +57,8 @@ export type DuelFx =
   | { kind: 'harvest'; by: DuelSide; pumpkinId: number }
   | { kind: 'dash'; by: DuelSide }
   | { kind: 'clash' }
+  /** `by` dodged a strike; a perfect dodge staggers the attacker and counters with frost. */
+  | { kind: 'dodge'; by: DuelSide; perfect: boolean }
   /** The weapon-specific release of the harvest charge. */
   | { kind: 'peak'; by: DuelSide; charge: number; hit: boolean };
 
@@ -88,7 +91,7 @@ export function isDuelInput(value: unknown): value is DuelInput {
   if (!isRecord(value)) return false;
   if (value.kind === 'frost') return hasExactKeys(value, ['kind']);
   return (
-    value.kind === 'aim' &&
+    (value.kind === 'aim' || value.kind === 'dodge') &&
     hasExactKeys(value, ['kind', 'x', 'z']) &&
     isNum(value.x, -AIM_LIMIT, AIM_LIMIT) &&
     isNum(value.z, -AIM_LIMIT, AIM_LIMIT)
@@ -132,6 +135,8 @@ function isDuelFx(value: unknown): value is DuelFx {
       return hasExactKeys(fx, ['kind', 'by']) && oneOf(SIDES, fx.by);
     case 'clash':
       return hasExactKeys(fx, ['kind']);
+    case 'dodge':
+      return hasExactKeys(fx, ['kind', 'by', 'perfect']) && oneOf(SIDES, fx.by) && isBool(fx.perfect);
     case 'peak':
       return (
         hasExactKeys(fx, ['kind', 'by', 'charge', 'hit']) &&

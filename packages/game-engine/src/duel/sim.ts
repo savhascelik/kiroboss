@@ -13,7 +13,8 @@ import { nextRandom } from '../rng.js';
 import { TICK } from '../tuning.js';
 import { driveBrain } from './brain.js';
 import { stepPumpkins } from './pumpkins.js';
-import { applyInput, constrain, createSpirit, stepSpirit, type DuelState, type SpiritState } from './spirit.js';
+import { constrain } from './moves.js';
+import { applyInput, createSpirit, stepSpirit, type DuelState, type SpiritState } from './spirit.js';
 import { resolveStrikes } from './strikes.js';
 import { AUTO_BRAIN, COUNTDOWN_TICKS, GHOST, ROUND_TICKS, type BrainStyle } from './tuning.js';
 

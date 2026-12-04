@@ -72,6 +72,13 @@ export function projectFx(ctx: FxContext, fx: DuelFx, snapshot: DuelSnapshot): v
       });
       return;
     }
+    case 'dodge': {
+      const hero = heroes[fx.by];
+      const { x, z } = hero.pos;
+      emit(world, { type: 'dodge', heroId: hero.id, x, z, facing: hero.facing, perfect: fx.perfect, player: false });
+      if (fx.perfect && !ctx.quiet) emitHeadline(world, 'PERFECT', x, z, world.time);
+      return;
+    }
     case 'harvest':
       // Shown through the pumpkin's own cut phase.
       return;

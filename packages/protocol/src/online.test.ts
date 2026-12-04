@@ -46,6 +46,7 @@ const clientMessages: ClientMessage[] = [
   { t: 'duel.bot' },
   { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'aim', x: 3, z: -2 } },
   { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'frost' } },
+  { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'dodge', x: -4.5, z: 2 } },
   { t: 'duel.forfeit', duelId: 'dabc1234' },
   { t: 'score.submit', points: 1200, credits: 40.5 },
   { t: 'board.get' },
@@ -97,6 +98,10 @@ describe('client messages', () => {
       { t: 'score.submit', points: -1, credits: 1 },
       { t: 'score.submit', points: 1, credits: Number.POSITIVE_INFINITY },
       { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'aim', x: 99, z: 0 } },
+      { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'dodge', x: 1, z: 1, speed: 2 } },
+      { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'dodge', x: 1 } },
+      { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'dodge', x: 99, z: 0 } },
+      { t: 'duel.input', duelId: 'dabc1234', input: { kind: 'roll', x: 1, z: 1 } },
       { t: 'unknown' },
       null,
       [],
@@ -143,6 +148,8 @@ describe('helpers', () => {
   it('checks duel inputs, colors and hex', () => {
     expect(isDuelInput({ kind: 'frost' })).toBe(true);
     expect(isDuelInput({ kind: 'frost', x: 1 })).toBe(false);
+    expect(isDuelInput({ kind: 'dodge', x: 0, z: -3 })).toBe(true);
+    expect(isDuelInput({ kind: 'dodge', z: -3 })).toBe(false);
     expect(isOnlineColor('amber')).toBe(true);
     expect(isOnlineColor('pearl')).toBe(false);
     expect(cssHex(0xffa53d)).toBe('#ffa53d');

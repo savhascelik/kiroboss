@@ -1,5 +1,5 @@
 import { DuelSim } from '@kiro-boss/game-engine';
-import { DUEL_ID_PATTERN, GHOST_COLOR, GHOST_HANDLE, ghostWeapon } from '@kiro-boss/protocol';
+import { DUEL_ID_PATTERN, DUEL_RULES, GHOST_COLOR, GHOST_HANDLE, ghostWeapon, type DuelSnapshot } from '@kiro-boss/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { freshHandle, startServer, TestClient, type TestServer } from './test-client.js';
 let ts: TestServer;
@@ -128,6 +128,41 @@ describe('duel weapons', () => {
     const local = new DuelSim({ seed: start.seed, ghost: 1, weapons: start.weapons });
     while (!local.result) local.tick();
     expect(end.result).toEqual(local.result);
+    expect(a.invalid).toBe(0);
+  });
+});
+
+describe('duel dodges', () => {
+  it('runs the same dodge-enabled match on the server and in a local sim', async () => {
+    const a = await joined();
+    a.send({ t: 'duel.bot', weapon: 'daggers' });
+    const start = await a.next('duel.start');
+    const states: DuelSnapshot[] = [];
+    const playing = DUEL_RULES.countdownSeconds * 60;
+    while (!states.some((s) => s.tick > playing)) states.push((await a.next('duel.state')).snapshot);
+    const sentAfter = states[states.length - 1]!.tick;
+    const dodge = { kind: 'dodge', x: 0, z: 4 } as const;
+    a.send({ t: 'duel.input', duelId: start.duelId, input: dodge });
+    const end = await a.next('duel.end', 10_000);
+    while (a.inbox.some((m) => m.t === 'duel.state')) states.push((await a.next('duel.state')).snapshot);
+    // The server applies the input on its next tick, which the client cannot know: replay every candidate
+    // tick and require a local DuelSim that reproduces every server snapshot and the result.
+    const replay = (inputTick: number | null) => {
+      const local = new DuelSim({ seed: start.seed, ghost: 1, weapons: start.weapons });
+      let i = 0;
+      while (!local.result && i < states.length) {
+        if (local.tickCount + 1 === inputTick) local.input(0, dodge);
+        local.tick();
+        if (local.tickCount !== states[i]!.tick && !local.result) continue;
+        if (JSON.stringify(local.snapshot()) !== JSON.stringify(states[i])) return null;
+        i += 1;
+      }
+      return i === states.length ? local.result : null;
+    };
+    let matched: ReturnType<typeof replay> = null;
+    for (let t = sentAfter + 1; t <= sentAfter + 600 && !matched; t++) matched = replay(t);
+    expect(matched).toEqual(end.result);
+    expect(replay(null)).toBeNull();
     expect(a.invalid).toBe(0);
   });
 });
