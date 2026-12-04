@@ -9,15 +9,19 @@ export const STREAM_VERSION = 1;
 
 export const TRIGGERS = ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Stop'] as const;
 export type Trigger = (typeof TRIGGERS)[number];
+/** Hook triggers plus the line the background git worker appends after a Stop. */
+export const STREAM_TRIGGERS = [...TRIGGERS, 'GitContribution'] as const;
+export type StreamTrigger = (typeof STREAM_TRIGGERS)[number];
 
 export type TestOutcome = 'pass' | 'fail';
 export type SessionHost = 'ide' | 'cli';
+export type EventOrigin = 'self' | 'other';
 
 export interface KiroEvent {
   v: 1;
   /** Milliseconds since epoch, taken when the recorder started. */
   at: number;
-  trigger: Trigger;
+  trigger: StreamTrigger;
   sessionId: string;
   cwd?: string;
   /** Redacted prompt text (UserPromptSubmit only). */
@@ -29,15 +33,24 @@ export interface KiroEvent {
   /** Basename only. */
   filePath?: string;
   test?: TestOutcome;
-  /** Lines written by a write tool, counted by the recorder (content never stored). */
+  /**
+   * Lines written: counted from a write tool's input in non-git folders, or the
+   * line delta of a GitContribution. Content is never stored.
+   */
   lines?: number;
-  /** True when a shell call was a successful commit. */
+  /** True when a shell call was a successful commit (demo and showcase). */
   commit?: boolean;
+  /** Commits since the previous contribution (GitContribution only). */
+  commits?: number;
   /** Model id, when a source for it is known. */
   model?: string;
-  /** Kiro credits attributed to this event, when a source for it is known. */
+  /** Model-weighted estimated credits attributed to this event. */
   credits?: number;
   host?: SessionHost;
+  /** Set by the extension host, never by the recorder. */
+  origin?: EventOrigin;
+  /** False: shown, but adds no Code and no credits. Defaults to true. */
+  scored?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,12 +64,15 @@ function optional(value: unknown, type: 'string' | 'number' | 'boolean'): boolea
 export function isTrigger(value: unknown): value is Trigger {
   return typeof value === 'string' && (TRIGGERS as readonly string[]).includes(value);
 }
+export function isStreamTrigger(value: unknown): value is StreamTrigger {
+  return typeof value === 'string' && (STREAM_TRIGGERS as readonly string[]).includes(value);
+}
 
 export function isKiroEvent(value: unknown): value is KiroEvent {
   if (!isRecord(value)) return false;
   if (value.v !== STREAM_VERSION) return false;
   if (typeof value.at !== 'number' || !Number.isFinite(value.at)) return false;
-  if (!isTrigger(value.trigger)) return false;
+  if (!isStreamTrigger(value.trigger)) return false;
   if (typeof value.sessionId !== 'string' || value.sessionId.length === 0) return false;
   if (value.prompt !== undefined && value.prompt !== null && typeof value.prompt !== 'string') {
     return false;
@@ -69,7 +85,12 @@ export function isKiroEvent(value: unknown): value is KiroEvent {
   if (value.credits !== undefined && !(typeof value.credits === 'number' && value.credits >= 0)) {
     return false;
   }
+  if (value.commits !== undefined && !(Number.isInteger(value.commits) && (value.commits as number) >= 0)) {
+    return false;
+  }
+  if (value.origin !== undefined && value.origin !== 'self' && value.origin !== 'other') return false;
   return (
+    optional(value.scored, 'boolean') &&
     optional(value.cwd, 'string') &&
     optional(value.toolName, 'string') &&
     optional(value.filePath, 'string') &&

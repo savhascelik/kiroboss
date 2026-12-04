@@ -72,5 +72,7 @@ export function applyEvent(world: World, event: KiroEvent): void {
     case 'Stop':
       markSessionStopped(world, event.sessionId);
       return;
+    case 'GitContribution':
+      return;
   }
 }

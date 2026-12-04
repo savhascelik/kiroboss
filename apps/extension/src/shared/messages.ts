@@ -1,0 +1,202 @@
+/**
+ * Messages between the extension host and the webview. Both sides import this
+ * file and drop anything that fails its guard. No `vscode` import here.
+ */
+import {
+  ARENA_ERROR_REASONS,
+  HANDLE_PATTERN,
+  PEER_ID_PATTERN,
+  hasExactKeys,
+  isArrayOf,
+  isBool,
+  isClientMessage,
+  isKiroEvent,
+  isNum,
+  isOnlineColor,
+  isRecord,
+  isServerMessage,
+  matches,
+  oneOf,
+  type ArenaErrorReason,
+  type ClientMessage,
+  type KiroEvent,
+  type OnlineColor,
+  type Rec,
+  type ServerMessage,
+} from '@kiro-boss/protocol';
+
+export const MAX_EVENTS_PER_MESSAGE = 200;
+const MAX_TEXT = 4096;
+const MAX_WINDOWS = 64;
+
+export type SetupState =
+  | { status: 'untrusted' }
+  | { status: 'node-missing'; detail: string }
+  | { status: 'needs-consent'; paths: string[] }
+  | { status: 'outdated'; paths: string[] }
+  | { status: 'installed'; dataDir: string }
+  | { status: 'error'; detail: string };
+
+export type OnlineState =
+  | { status: 'off' }
+  | { status: 'connecting'; handle: string }
+  | { status: 'online'; handle: string; peerId: string; color: OnlineColor }
+  | { status: 'error'; reason: ArenaErrorReason | 'network' };
+
+export interface InitState {
+  version: string;
+  budget: number;
+  model: string | null;
+  muted: boolean;
+  demo: boolean;
+  setup: SetupState;
+  online: OnlineState;
+  windows: Array<{ windowId: string }>;
+  fullTab: boolean;
+}
+
+export type HostMessage =
+  | { type: 'init'; state: InitState }
+  /** At most 200, tagged with origin, scored, credits and model. */
+  | { type: 'events'; events: KiroEvent[] }
+  | { type: 'model'; model: string | null }
+  | { type: 'budget'; credits: number }
+  | { type: 'setup'; setup: SetupState }
+  | { type: 'windows'; windows: Array<{ windowId: string }> }
+  | { type: 'online'; online: OnlineState }
+  /** Validated with isServerMessage. */
+  | { type: 'arena'; message: ServerMessage }
+  | { type: 'sound'; muted: boolean };
+
+export type WebviewMessage =
+  | { type: 'ready' }
+  | { type: 'install' }
+  | { type: 'remove' }
+  | { type: 'update' }
+  | { type: 'signIn'; handle: string; color: OnlineColor }
+  | { type: 'signOut' }
+  /** 'auth' and 'score.submit' are host-only and rejected here. */
+  | { type: 'arenaSend'; message: ClientMessage }
+  /** World totals of this webview. */
+  | { type: 'stats'; code: number; credits: number }
+  | { type: 'setMuted'; muted: boolean }
+  | { type: 'setDemo'; demo: boolean }
+  | { type: 'openFullTab' };
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_TEXT;
+const isModel = (v: unknown) => v === null || (typeof v === 'string' && v.length <= 200);
+const isPaths = (v: unknown) => isArrayOf(v, 16, isText);
+const only = (m: Rec, ...keys: string[]) => hasExactKeys(m, ['type', ...keys]);
+const isWindowRef = (v: unknown): v is { windowId: string } =>
+  isRecord(v) && hasExactKeys(v, ['windowId']) && typeof v.windowId === 'string' && v.windowId.length > 0 && v.windowId.length <= 200;
+const isWindows = (v: unknown) => isArrayOf(v, MAX_WINDOWS, isWindowRef);
+
+export function isSetupState(value: unknown): value is SetupState {
+  if (!isRecord(value)) return false;
+  const keys = (...k: string[]) => hasExactKeys(value, ['status', ...k]);
+  switch (value.status) {
+    case 'untrusted':
+      return keys();
+    case 'node-missing':
+    case 'error':
+      return keys('detail') && isText(value.detail);
+    case 'needs-consent':
+    case 'outdated':
+      return keys('paths') && isPaths(value.paths);
+    case 'installed':
+      return keys('dataDir') && isText(value.dataDir);
+    default:
+      return false;
+  }
+}
+
+export function isOnlineState(value: unknown): value is OnlineState {
+  if (!isRecord(value)) return false;
+  const keys = (...k: string[]) => hasExactKeys(value, ['status', ...k]);
+  switch (value.status) {
+    case 'off':
+      return keys();
+    case 'connecting':
+      return keys('handle') && matches(value.handle, HANDLE_PATTERN);
+    case 'online':
+      return keys('handle', 'peerId', 'color') && matches(value.handle, HANDLE_PATTERN) && matches(value.peerId, PEER_ID_PATTERN) && isOnlineColor(value.color);
+    case 'error':
+      return keys('reason') && (value.reason === 'network' || oneOf(ARENA_ERROR_REASONS, value.reason));
+    default:
+      return false;
+  }
+}
+
+function isInitState(value: unknown): value is InitState {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, ['version', 'budget', 'model', 'muted', 'demo', 'setup', 'online', 'windows', 'fullTab']) &&
+    isText(value.version) &&
+    isNum(value.budget, 0.0001, 1e9) &&
+    isModel(value.model) &&
+    isBool(value.muted) &&
+    isBool(value.demo) &&
+    isSetupState(value.setup) &&
+    isOnlineState(value.online) &&
+    isWindows(value.windows) &&
+    isBool(value.fullTab)
+  );
+}
+
+export function isHostMessage(value: unknown): value is HostMessage {
+  if (!isRecord(value)) return false;
+  const m = value;
+  switch (m.type) {
+    case 'init':
+      return only(m, 'state') && isInitState(m.state);
+    case 'events':
+      return only(m, 'events') && isArrayOf(m.events, MAX_EVENTS_PER_MESSAGE, isKiroEvent);
+    case 'model':
+      return only(m, 'model') && isModel(m.model);
+    case 'budget':
+      return only(m, 'credits') && isNum(m.credits, 0.0001, 1e9);
+    case 'setup':
+      return only(m, 'setup') && isSetupState(m.setup);
+    case 'windows':
+      return only(m, 'windows') && isWindows(m.windows);
+    case 'online':
+      return only(m, 'online') && isOnlineState(m.online);
+    case 'arena':
+      return only(m, 'message') && isServerMessage(m.message);
+    case 'sound':
+      return only(m, 'muted') && isBool(m.muted);
+    default:
+      return false;
+  }
+}
+
+export function isWebviewMessage(value: unknown): value is WebviewMessage {
+  if (!isRecord(value)) return false;
+  const m = value;
+  switch (m.type) {
+    case 'ready':
+    case 'install':
+    case 'remove':
+    case 'update':
+    case 'signOut':
+    case 'openFullTab':
+      return only(m);
+    case 'signIn':
+      return only(m, 'handle', 'color') && matches(m.handle, HANDLE_PATTERN) && isOnlineColor(m.color);
+    case 'arenaSend':
+      return (
+        only(m, 'message') &&
+        isClientMessage(m.message) &&
+        m.message.t !== 'auth' &&
+        m.message.t !== 'score.submit'
+      );
+    case 'stats':
+      return only(m, 'code', 'credits') && isNum(m.code, 0, 1e12) && isNum(m.credits, 0, 1e12);
+    case 'setMuted':
+      return only(m, 'muted') && isBool(m.muted);
+    case 'setDemo':
+      return only(m, 'demo') && isBool(m.demo);
+    default:
+      return false;
+  }
+}

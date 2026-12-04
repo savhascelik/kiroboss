@@ -2,6 +2,9 @@ import type { RendererListener } from '../types.js';
 
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16];
 
+/** UI moments that have their own synthesized cue. */
+export type SoundCue = 'duelStart' | 'duelWin' | 'duelLose' | 'invite';
+
 /**
  * Small synthesized sound set (Web Audio only, no sample files).
  * Silent until enabled from a user gesture, as browsers require.
@@ -40,6 +43,9 @@ export class SoundBoard implements RendererListener {
     this.enabled = false;
     void this.ctx?.suspend();
   }
+
+  /** Plays a UI cue. Placeholder: the game track implements it. */
+  cue(_kind: SoundCue): void {}
 
   private tone(freq: number, end: number, dur: number, gain: number, type: OscillatorType = 'sine', delay = 0): void {
     const ctx = this.ctx!;

@@ -1,7 +1,6 @@
-import { foeAt, GameEngine } from '@kiro-boss/game-engine';
+import { DemoStream, foeAt, GameEngine } from '@kiro-boss/game-engine';
 import type { KiroEvent } from '@kiro-boss/protocol';
 import { BossRenderer, SoundBoard } from '@kiro-boss/renderer';
-import { DemoStream } from './demo-stream.js';
 import { Dock, SIM_ACTIONS, type SimAction } from './dock.js';
 import { Hud } from './hud.js';
 import './style.css';
@@ -22,7 +21,7 @@ try {
 }
 
 const push = (event: KiroEvent) => engine.push(event);
-const demo = new DemoStream(push);
+const demo = new DemoStream(push, { now: () => Date.now() });
 demo.auto = params.get('auto') !== '0';
 if (!demo.auto) demo.clear();
 

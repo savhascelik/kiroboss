@@ -1,7 +1,7 @@
 import type { KiroEvent } from '@kiro-boss/protocol';
 
 /** Demo model ids, one per strike style, so every round shows a different swing. */
-export const DEMO_MODELS = ['model-standard', 'model-large', 'model-mini', 'auto'] as const;
+export const DEMO_MODELS: readonly string[] = ['model-standard', 'model-large', 'model-mini', 'auto'];
 
 const TOOLS: Array<[string, number]> = [
   ['read_file', 24],
@@ -20,6 +20,14 @@ interface Scheduled {
   event: Omit<KiroEvent, 'v' | 'at'>;
 }
 
+export interface DemoStreamOptions {
+  seed?: number;
+  /** Clock for the `at` field of fired events. Defaults to 0, since the engine has no clock. */
+  now?: () => number;
+  /** Manual model pick. When given, every round uses it instead of cycling DEMO_MODELS. */
+  model?: () => string | null;
+}
+
 function rng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -29,18 +37,22 @@ function rng(seed: number): () => number {
 }
 
 /**
- * Simulated Kiro activity for the showcase: prompts, tool calls, tests, commits,
- * a second window, a CLI session and Crew raids, then a Stop and a quiet pause.
+ * Simulated Kiro activity for the showcase and demo mode: prompts, tool calls, tests,
+ * commits, a second window, a CLI session and Crew raids, then a Stop and a quiet pause.
  */
 export class DemoStream {
   private readonly rand: () => number;
+  private readonly now: () => number;
+  private readonly model: (() => string | null) | undefined;
   private queue: Scheduled[] = [];
   private clock = 0;
   private round = 0;
   auto = true;
 
-  constructor(private readonly sink: (event: KiroEvent) => void, seed = 2026) {
-    this.rand = rng(seed);
+  constructor(private readonly sink: (event: KiroEvent) => void, options: DemoStreamOptions = {}) {
+    this.rand = rng(options.seed ?? 2026);
+    this.now = options.now ?? (() => 0);
+    this.model = options.model;
     this.planRound(0.6);
   }
 
@@ -60,10 +72,10 @@ export class DemoStream {
 
   /** Lays out one full round starting `delay` seconds from now. */
   planRound(delay: number): void {
-    const model = DEMO_MODELS[this.round % DEMO_MODELS.length];
+    const model = this.model ? (this.model() ?? undefined) : DEMO_MODELS[this.round % DEMO_MODELS.length];
     this.round += 1;
     let t = delay;
-    this.at(t, { trigger: 'UserPromptSubmit', sessionId: 'sess_main', prompt: 'demo prompt', model });
+    this.at(t, { trigger: 'UserPromptSubmit', sessionId: 'sess_main', prompt: 'demo prompt', ...(model ? { model } : {}) });
     const tools = 14 + Math.floor(this.rand() * 12);
     for (let i = 0; i < tools; i++) {
       t += 0.45 + this.rand() * 1.3;
@@ -104,7 +116,7 @@ export class DemoStream {
 
   /** Sends one event now (manual controls). */
   fire(event: Scheduled['event']): void {
-    this.sink({ v: 1, at: Date.now(), ...event });
+    this.sink({ v: 1, at: this.now(), ...event });
   }
 
   update(dt: number, running: boolean): void {

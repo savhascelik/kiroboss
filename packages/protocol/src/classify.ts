@@ -1,6 +1,7 @@
 import type { KiroEvent } from './events.js';
 
-export type ToolCategory = 'write' | 'read' | 'shell' | 'web' | 'workflow' | 'mcp' | 'other';
+export const TOOL_CATEGORIES = ['write', 'read', 'shell', 'web', 'workflow', 'mcp', 'other'] as const;
+export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
 
 const CATEGORY_RULES: ReadonlyArray<readonly [ToolCategory, RegExp]> = [
   ['mcp', /^mcp_/i],
@@ -36,8 +37,22 @@ export type SessionRole = 'main' | 'window' | 'cli' | 'crew';
 /** Role a new session takes when its first event arrives. */
 export function sessionRoleFor(event: KiroEvent, hasMain: boolean): SessionRole {
   if (event.host === 'cli') return 'cli';
+  if (event.origin === 'other') return 'window';
   if (event.brief === true || isBriefPrompt(event.prompt)) return 'crew';
   return hasMain ? 'window' : 'main';
+}
+
+/** Model tiers. They drive both the strike style and the credit weight. */
+export type ModelTier = 'heavy' | 'balanced' | 'light' | 'auto' | 'unknown';
+
+export function modelTier(model: string | null | undefined): ModelTier {
+  if (!model) return 'unknown';
+  const id = model.toLowerCase();
+  if (/(opus|ultra|large|\bpro\b)/.test(id)) return 'heavy';
+  if (/(sonnet|medium|standard)/.test(id)) return 'balanced';
+  if (/(haiku|mini|flash|small|lite|nano)/.test(id)) return 'light';
+  if (/\bauto\b/.test(id)) return 'auto';
+  return 'unknown';
 }
 
 /**
@@ -45,13 +60,17 @@ export function sessionRoleFor(event: KiroEvent, hasMain: boolean): SessionRole 
  * heavy models swing a wide frost nova, balanced ones a crescent blade,
  * light ones twin quick cuts, and anything else a piercing ice lance.
  */
-export type StrikeStyle = 'nova' | 'blade' | 'swift' | 'lance';
+export const STRIKE_STYLES = ['nova', 'blade', 'swift', 'lance'] as const;
+export type StrikeStyle = (typeof STRIKE_STYLES)[number];
 
-export function strikeStyleForModel(model: string | undefined): StrikeStyle {
-  if (!model) return 'lance';
-  const id = model.toLowerCase();
-  if (/(opus|ultra|large|\bpro\b)/.test(id)) return 'nova';
-  if (/(sonnet|medium|standard)/.test(id)) return 'blade';
-  if (/(haiku|mini|flash|small|lite|nano)/.test(id)) return 'swift';
-  return 'lance';
+const TIER_STYLES: Readonly<Record<ModelTier, StrikeStyle>> = {
+  heavy: 'nova',
+  balanced: 'blade',
+  light: 'swift',
+  auto: 'lance',
+  unknown: 'lance',
+};
+
+export function strikeStyleForModel(model: string | null | undefined): StrikeStyle {
+  return TIER_STYLES[modelTier(model)];
 }

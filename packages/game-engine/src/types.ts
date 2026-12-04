@@ -1,4 +1,4 @@
-import type { SessionRole, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
+import type { SessionRole, SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
 import type { RngState } from './rng.js';
 
 /** Ground-plane position. Height is a rendering concern. */
@@ -29,6 +29,12 @@ export interface Hero {
   hitDone: boolean;
   /** 0..1, used by the renderer to fade crew heroes in and out. */
   presence: number;
+  /** Spirit color of an online spirit or duel side; null = the role's own look. */
+  spirit: SpiritColor | null;
+  /** Plain label shown above the hero (`@handle`); null = none. */
+  label: string | null;
+  /** Arena peer id of a remote spirit; null = a local hero. */
+  peerId: string | null;
 }
 
 export type FoeKind = 'sprout' | 'brute' | 'wisp' | 'boss';
@@ -56,6 +62,10 @@ export interface Foe {
   /** Stable cosmetic seed for the renderer. */
   look: number;
   hitFlash: number;
+  /** Shared room boss id: local damage is collected in `world.roomHits`, never subtracted locally. */
+  roomBossId: string | null;
+  /** Peer whose activity pulse grew this zero-value practice pumpkin. */
+  pulsePeer: string | null;
 }
 
 export interface CodeOrb {
@@ -80,7 +90,10 @@ export type FxEvent =
   | { type: 'heroJoin'; heroId: number }
   | { type: 'heroLeave'; heroId: number }
   | { type: 'pause' }
-  | { type: 'resume' };
+  | { type: 'resume' }
+  | { type: 'clash'; heroId: number; targetId: number; x: number; z: number; facing: number; damage: number; frost: boolean }
+  | { type: 'charge'; heroId: number; charge: number }
+  | { type: 'contribution'; heroId: number | null; value: number };
 
 export interface FxRecord {
   seq: number;
@@ -126,4 +139,8 @@ export interface World {
   novaCooldown: number;
   /** Heading (radians) the harvest slowly advances along through the endless field. */
   march: number;
+  /** Damage local heroes dealt to shared room bosses since the last drain, by boss id. */
+  roomHits: Record<string, number>;
+  /** Active model id; styles local heroes when an event carries none. */
+  model: string | null;
 }

@@ -1,3 +1,4 @@
+import { SPIRIT_PALETTE, type SpiritColor } from '@kiro-boss/protocol';
 import type { HeroRole } from './types.js';
 
 /** One palette for the whole scene: a quiet autumn dusk with a cold energy accent. */
@@ -44,3 +45,9 @@ export const HERO_LOOKS: Record<HeroRole, HeroLook> = {
   cli: { body: 0xe8f6f3, rim: 0x6fd6c4, blade: 0xa8f0e0, trail: 0x8fe6d2, scale: 1.1 },
   crew: { body: 0xfff3e4, rim: 0xffb86b, blade: 0xffd9a0, trail: 0xffc98a, scale: 0.85 },
 };
+
+/** Look of an online spirit or duel side in its chosen color. */
+export function spiritLook(color: SpiritColor): HeroLook {
+  const { body, rim, blade, trail } = SPIRIT_PALETTE[color];
+  return { body, rim, blade, trail, scale: 1.15 };
+}

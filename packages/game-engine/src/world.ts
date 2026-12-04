@@ -17,6 +17,8 @@ export function createWorld(seed: number): World {
     activeSessions: [],
     novaCooldown: 0,
     march: 0,
+    roomHits: {},
+    model: null,
     stats: {
       code: 0,
       pendingCode: 0,

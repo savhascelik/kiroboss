@@ -5,10 +5,23 @@
   "type": "module",
   "description": "Phase 2: Kiro IDE extension that hosts the Kiro Boss webview. Ships as kiro-boss-1.0.0.vsix through a staged manifest.",
   "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.webview.json"
+  },
   "dependencies": {
     "@kiro-boss/game-engine": "workspace:*",
     "@kiro-boss/hook-core": "workspace:*",
     "@kiro-boss/protocol": "workspace:*",
-    "@kiro-boss/renderer": "workspace:*"
+    "@kiro-boss/renderer": "workspace:*",
+    "three": "0.187.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/three": "0.187.0",
+    "@types/vscode": "1.100.0",
+    "@types/ws": "8.18.2",
+    "@vscode/vsce": "3.9.2",
+    "esbuild": "0.28.2"
   }
 }

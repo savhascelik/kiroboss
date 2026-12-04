@@ -6,6 +6,11 @@ export { stepWorld } from './step.js';
 export { createWorld, efficiency, leadHero } from './world.js';
 export { ORB_FLIGHT } from './orbs.js';
 export { hashString } from './rng.js';
+export { applyPeer, drainRoomHits, heroByPeer, type PeerInput } from './peers.js';
+export { DemoStream, DEMO_MODELS, type DemoStreamOptions } from './demo/demo-stream.js';
+export { DuelSim, type DuelSimOptions } from './duel/sim.js';
+export { createGhostDuel, createRemoteDuel, type DuelHud, type DuelSession } from './duel/session.js';
+export { OnlineAdapter, type OnlineNotice } from './online/adapter.js';
 export {
   BOSS_SLAM_RADIUS,
   FOES,

@@ -68,6 +68,8 @@ export function spawnFoe(
     frozen: 0,
     look: Math.floor(nextRandom(world.rng) * 0xffffffff),
     hitFlash: 0,
+    roomBossId: null,
+    pulsePeer: null,
   };
   world.foes.push(foe);
   if (!practice) world.stats.pendingCode += foe.value;

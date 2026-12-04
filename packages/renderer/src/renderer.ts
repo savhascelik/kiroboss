@@ -129,6 +129,11 @@ export class BossRenderer {
     return this.rig.groundAt(x, y);
   }
 
+  /** Id of the hero whose chest point is within 28 CSS px of the pointer. Placeholder: the game track implements it. */
+  pickHero(_clientX: number, _clientY: number): number | null {
+    return null;
+  }
+
   dispose(): void {
     this.post?.dispose();
     this.gl.dispose();

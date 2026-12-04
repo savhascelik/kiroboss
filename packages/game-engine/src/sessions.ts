@@ -38,6 +38,9 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
     strikes: 0,
     hitDone: false,
     presence: role === 'main' ? 1 : 0,
+    spirit: null,
+    label: null,
+    peerId: null,
   };
   world.heroes.push(hero);
   emit(world, { type: 'heroJoin', heroId: hero.id });

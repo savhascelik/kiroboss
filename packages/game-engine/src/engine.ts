@@ -1,12 +1,17 @@
 import type { KiroEvent } from '@kiro-boss/protocol';
 import { applyCommand, type PlayerCommand } from './commands.js';
 import { applyEvent } from './events.js';
+import { applyPeer, type PeerInput } from './peers.js';
 import { stepWorld } from './step.js';
 import { TICK } from './tuning.js';
 import type { World } from './types.js';
 import { createWorld } from './world.js';
 
-type Input = { kind: 'event'; event: KiroEvent } | { kind: 'command'; command: PlayerCommand };
+type Input =
+  | { kind: 'event'; event: KiroEvent }
+  | { kind: 'command'; command: PlayerCommand }
+  | { kind: 'peer'; input: PeerInput }
+  | { kind: 'model'; model: string | null };
 
 /**
  * Fixed-step driver. Inputs are queued and applied at the next tick boundary,
@@ -29,6 +34,16 @@ export class GameEngine {
     this.queue.push({ kind: 'command', command });
   }
 
+  /** Presence and room input from other windows and online peers. Applied at the next tick. */
+  peer(input: PeerInput): void {
+    this.queue.push({ kind: 'peer', input });
+  }
+
+  /** Sets the active model. Applied at the next tick. */
+  setModel(model: string | null): void {
+    this.queue.push({ kind: 'model', model });
+  }
+
   /** Runs as many fixed ticks as `realDt` seconds cover. Returns the number of ticks run. */
   advance(realDt: number): number {
     this.accumulator += Math.min(Math.max(realDt, 0), 0.25);
@@ -45,7 +60,9 @@ export class GameEngine {
   tick(): void {
     for (const input of this.queue.splice(0)) {
       if (input.kind === 'event') applyEvent(this.world, input.event);
-      else applyCommand(this.world, input.command);
+      else if (input.kind === 'command') applyCommand(this.world, input.command);
+      else if (input.kind === 'peer') applyPeer(this.world, input.input);
+      else this.world.model = input.model;
     }
     stepWorld(this.world, TICK);
   }

@@ -15,5 +15,6 @@ export interface RendererOptions {
 
 /** Hooks the renderer calls so the host can play sound without the renderer owning audio. */
 export interface RendererListener {
-  onFx?(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string }): void;
+  /** `kind` is an FxEvent type: strike, dash, spawn, harvest, collect, ..., clash, charge, contribution. */
+  onFx?(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string; frost?: boolean }): void;
 }

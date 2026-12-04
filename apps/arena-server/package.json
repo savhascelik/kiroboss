@@ -5,7 +5,18 @@
   "type": "module",
   "description": "Phase 2: leaderboard, shared online field and 1v1 duel relay for boss.flownie.com.",
   "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node dist/server.mjs"
+  },
   "dependencies": {
-    "@kiro-boss/protocol": "workspace:*"
+    "@kiro-boss/game-engine": "workspace:*",
+    "@kiro-boss/protocol": "workspace:*",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2"
   }
 }

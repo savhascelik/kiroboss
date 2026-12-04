@@ -24,6 +24,19 @@ describe('parseEventLine', () => {
     expect(parseEventLine(JSON.stringify({ ...base, lines: -3 }))).toBeNull();
     expect(parseEventLine('   ')).toBeNull();
   });
+
+  it('parses GitContribution lines, origin and scored', () => {
+    const git = parseEventLine(JSON.stringify({ ...base, trigger: 'GitContribution', lines: 30, commits: 1 }));
+    expect(git?.trigger).toBe('GitContribution');
+    expect(git?.commits).toBe(1);
+    const tagged = parseEventLine(JSON.stringify({ ...base, origin: 'other', scored: false }));
+    expect(tagged?.origin).toBe('other');
+    expect(tagged?.scored).toBe(false);
+    expect(parseEventLine(JSON.stringify({ ...base, commits: -1 }))).toBeNull();
+    expect(parseEventLine(JSON.stringify({ ...base, commits: 1.5 }))).toBeNull();
+    expect(parseEventLine(JSON.stringify({ ...base, origin: 'elsewhere' }))).toBeNull();
+    expect(parseEventLine(JSON.stringify({ ...base, scored: 'yes' }))).toBeNull();
+  });
 });
 
 describe('toolCategory', () => {
@@ -59,6 +72,8 @@ describe('sessions and briefs', () => {
     expect(sessionRoleFor(base, true)).toBe('window');
     expect(sessionRoleFor({ ...base, host: 'cli' }, false)).toBe('cli');
     expect(sessionRoleFor({ ...base, prompt: 'Task: x' }, true)).toBe('crew');
+    expect(sessionRoleFor({ ...base, origin: 'other' }, false)).toBe('window');
+    expect(sessionRoleFor({ ...base, origin: 'other', prompt: 'Task: x' }, true)).toBe('window');
   });
 });
 
