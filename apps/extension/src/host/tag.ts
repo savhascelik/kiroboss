@@ -13,9 +13,11 @@ export interface TagContext {
   /** `chat.defaultModel` of the CLI settings. */
   cliModel: string | null;
 }
-/** Where an event came from. With no folder open, everything counts as this window's. */
+/**
+ * Where an event came from. With no folder open, everything counts as this window's
+ * except events inside another open window's folder, which that window scores.
+ */
 export function originFor(cwd: string | undefined, ownFolders: readonly string[], others: readonly WindowEntry[]): OriginClass {
-  if (ownFolders.length === 0) return { origin: 'self' };
   return classifyOrigin(cwd, ownFolders, others);
 }
 function withoutScoring(event: KiroEvent): KiroEvent {

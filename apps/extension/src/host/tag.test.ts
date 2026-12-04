@@ -38,6 +38,13 @@ describe('tagEvent', () => {
 describe('originFor and presence', () => {
   it('counts everything as self with no folder open', () => {
     expect(originFor('C:/anywhere', [], [entry('w2')])).toEqual({ origin: 'self' });
+    expect(originFor(undefined, [], [])).toEqual({ origin: 'self' });
+  });
+  it('leaves events in another window folder to that window, even with no folder open', () => {
+    const other = { ...entry('w2'), folders: ['C:/w/app'] };
+    expect(originFor('C:/w/app/src', [], [other])).toEqual({ origin: 'other', windowId: 'w2' });
+    expect(originFor('C:/w/app', ['C:/w/lib'], [other])).toEqual({ origin: 'other', windowId: 'w2' });
+    expect(originFor('C:/w/lib/x', ['C:/w/lib'], [other])).toEqual({ origin: 'self' });
   });
   it('lists other windows until their own session shows up', () => {
     expect(presenceWindows([entry('w2'), entry('w3')], new Set(['w3']))).toEqual([{ windowId: 'w2' }]);
