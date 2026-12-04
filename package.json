@@ -1,0 +1,25 @@
+{
+  "name": "kiro-boss-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kiro Boss: an autumn pumpkin-field action show that plays while Kiro works.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.9.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @kiro-boss/showcase dev",
+    "build": "pnpm --filter @kiro-boss/showcase build",
+    "preview": "pnpm --filter @kiro-boss/showcase preview",
+    "test": "vitest run",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "check:lines": "node scripts/check-lines.mjs",
+    "verify": "pnpm check:lines && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

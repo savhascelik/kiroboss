@@ -1,0 +1,72 @@
+import { FX_KEEP_SECONDS } from './tuning.js';
+import type { FxEvent, Vec2, World } from './types.js';
+
+export function createWorld(seed: number): World {
+  return {
+    tick: 0,
+    time: 0,
+    timeScale: 0,
+    running: false,
+    rng: { seed: seed | 0 },
+    nextId: 1,
+    heroes: [],
+    foes: [],
+    orbs: [],
+    fx: [],
+    fxSeq: 0,
+    activeSessions: [],
+    novaCooldown: 0,
+    march: 0,
+    stats: {
+      code: 0,
+      pendingCode: 0,
+      creditsUsed: 0,
+      harvests: 0,
+      bosses: 0,
+      prompts: 0,
+      rounds: 0,
+      toolEvents: 0,
+      testsPassed: 0,
+      testsFailed: 0,
+      commits: 0,
+      linesWritten: 0,
+      combo: 0,
+      bestCombo: 0,
+    },
+  };
+}
+
+export function allocId(world: World): number {
+  return world.nextId++;
+}
+
+export function emit(world: World, fx: FxEvent): void {
+  world.fxSeq += 1;
+  world.fx.push({ seq: world.fxSeq, time: world.time, fx });
+}
+
+export function trimFx(world: World): void {
+  const cutoff = world.time - FX_KEEP_SECONDS;
+  let drop = 0;
+  while (drop < world.fx.length && world.fx[drop]!.time < cutoff) drop++;
+  if (drop > 0) world.fx.splice(0, drop);
+}
+
+export function distance(a: Vec2, b: Vec2): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+export function angleTo(from: Vec2, to: Vec2): number {
+  return Math.atan2(to.x - from.x, to.z - from.z);
+}
+
+/** Main hero, or the first hero when the main session has not appeared yet. */
+export function leadHero(world: World) {
+  return world.heroes.find((h) => h.role === 'main') ?? world.heroes[0] ?? null;
+}
+
+/** Code per 100 credits; null until credits were spent. */
+export function efficiency(world: World): number | null {
+  const { code, creditsUsed } = world.stats;
+  return creditsUsed > 0 ? (code / creditsUsed) * 100 : null;
+}

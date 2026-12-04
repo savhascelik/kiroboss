@@ -1,0 +1,19 @@
+export type { SessionRole as HeroRole } from '@kiro-boss/protocol';
+
+export interface GroundPoint {
+  x: number;
+  z: number;
+}
+
+export type RenderQuality = 'high' | 'low';
+
+export interface RendererOptions {
+  quality?: RenderQuality;
+  /** Upper bound for devicePixelRatio. */
+  maxPixelRatio?: number;
+}
+
+/** Hooks the renderer calls so the host can play sound without the renderer owning audio. */
+export interface RendererListener {
+  onFx?(kind: string, detail: { crit?: boolean; style?: string; value?: number; kind?: string }): void;
+}

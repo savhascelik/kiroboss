@@ -1,0 +1,11 @@
+{
+  "name": "@kiro-boss/hook-core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 2: hook recorder, installer/remover and byte-offset stream tail. Node only.",
+  "license": "MIT",
+  "dependencies": {
+    "@kiro-boss/protocol": "workspace:*"
+  }
+}

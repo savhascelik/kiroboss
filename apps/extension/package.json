@@ -1,0 +1,14 @@
+{
+  "name": "@kiro-boss/extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 2: Kiro IDE extension that hosts the Kiro Boss webview. Ships as kiro-boss-1.0.0.vsix through a staged manifest.",
+  "license": "MIT",
+  "dependencies": {
+    "@kiro-boss/game-engine": "workspace:*",
+    "@kiro-boss/hook-core": "workspace:*",
+    "@kiro-boss/protocol": "workspace:*",
+    "@kiro-boss/renderer": "workspace:*"
+  }
+}

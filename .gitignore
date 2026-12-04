@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.vsix
+*.log
+.DS_Store
+Thumbs.db
+
+# Local agent scratch space. The root .kiro/ folder itself is tracked.
+.kiro/episodes/
+.agents/
+.worktrees/

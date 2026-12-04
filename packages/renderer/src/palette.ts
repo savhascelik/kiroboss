@@ -1,0 +1,46 @@
+import type { HeroRole } from './types.js';
+
+/** One palette for the whole scene: a quiet autumn dusk with a cold energy accent. */
+export const PALETTE = {
+  fog: 0x3b2f40,
+  skyZenith: 0x0e0b16,
+  skyHorizon: 0x4a3a48,
+  sunGlow: 0xe0894a,
+  sunLight: 0xffa766,
+  moonLight: 0x8f9cff,
+  hemiSky: 0x7d6f9c,
+  hemiGround: 0x2a1a10,
+  soilDark: 0x1e1510,
+  soilLight: 0x4a3426,
+  straw: 0x8a6a3e,
+  ripe: [0xd8732a, 0xc9611f, 0xe48b3c, 0xb9551c],
+  dormant: [0xd8cfb8, 0xb9b294, 0x8e9470, 0x6f7a5a],
+  stem: 0x5b4a2c,
+  leaves: [0x7a3b1c, 0x9b5a22, 0x5a3a1e, 0x6b6230, 0x8c3f22],
+  face: 0xffb752,
+  faceHot: 0xffe2a0,
+  bossSkin: 0xa63e18,
+  wispSkin: 0xe7a35a,
+  frost: 0xbfeaff,
+  frostDeep: 0x6fc8ff,
+  code: 0xb59bff,
+  codeCore: 0xf1eaff,
+  dirt: 0x3a2618,
+  chunk: 0xd27030,
+  mark: 0xa98bff,
+} as const;
+
+export interface HeroLook {
+  body: number;
+  rim: number;
+  blade: number;
+  trail: number;
+  scale: number;
+}
+
+export const HERO_LOOKS: Record<HeroRole, HeroLook> = {
+  main: { body: 0xfbfaff, rim: 0x9d80ff, blade: 0xbfeaff, trail: 0x9fd8ff, scale: 1.25 },
+  window: { body: 0xefe8ff, rim: 0xc39bff, blade: 0xd8b8ff, trail: 0xc4a6ff, scale: 1.1 },
+  cli: { body: 0xe8f6f3, rim: 0x6fd6c4, blade: 0xa8f0e0, trail: 0x8fe6d2, scale: 1.1 },
+  crew: { body: 0xfff3e4, rim: 0xffb86b, blade: 0xffd9a0, trail: 0xffc98a, scale: 0.85 },
+};

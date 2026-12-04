@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Kiro Boss repo: 250-line limit",
+      "description": "After a file save, reports source files at or over 250 lines. Prints nothing when every file is within the limit and always exits 0.",
+      "trigger": "PostFileSave",
+      "timeout": 15,
+      "action": { "type": "command", "command": "node scripts/check-lines.mjs --hook" }
+    }
+  ]
+}

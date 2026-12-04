@@ -1,0 +1,11 @@
+{
+  "name": "@kiro-boss/arena-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 2: leaderboard, shared online field and 1v1 duel relay for boss.flownie.com.",
+  "license": "MIT",
+  "dependencies": {
+    "@kiro-boss/protocol": "workspace:*"
+  }
+}

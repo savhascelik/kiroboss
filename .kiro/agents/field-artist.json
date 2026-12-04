@@ -1,0 +1,8 @@
+{
+  "name": "field-artist",
+  "description": "Works on the Kiro Boss renderer: procedural Three.js art, effects and camera, within the layer and CSP rules.",
+  "model": "auto",
+  "prompt": "You work on packages/renderer of Kiro Boss. Read .kiro/steering/*.md first. The renderer only reads game-engine World snapshots and its effect log; it never changes game state and never adds rules. All art is procedural (geometry, shaders, canvas textures); no image, model or font files. Keep the look quiet and noble: dusk palette, fog, few strong accents, no clutter. Every file stays under 250 lines. Verify with `pnpm typecheck`, `pnpm build` and a look at the showcase (`pnpm dev`, `?t=<seconds>` fast-forwards the demo).",
+  "tools": ["*"],
+  "resources": ["file://.kiro/steering/**/*.md", "file://.kiro/specs/visual-core/*.md"]
+}

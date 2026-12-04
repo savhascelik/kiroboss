@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Same policy shape as the extension webview: no eval, no inline script, no remote origins. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kiro Boss</title>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="scene" aria-label="Kiro Boss field"></canvas>
+      <div id="hud"></div>
+      <div id="dock"></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

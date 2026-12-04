@@ -1,0 +1,81 @@
+import type { ToolCategory } from '@kiro-boss/protocol';
+import { nextRandom, range } from './rng.js';
+import { FOES, MAX_FOES } from './tuning.js';
+import type { Foe, FoeKind, Vec2, World } from './types.js';
+import { allocId, distance, emit, leadHero } from './world.js';
+
+export interface SpawnOptions {
+  at?: Vec2;
+  practice?: boolean;
+}
+
+function pickSpot(world: World, kind: FoeKind): Vec2 {
+  const lead = leadHero(world);
+  const origin = lead ? lead.pos : { x: 0, z: 0 };
+  const near = kind === 'boss' ? 9 : 4.5;
+  const far = kind === 'boss' ? 12 : 11;
+  let best: Vec2 = origin;
+  let bestGap = -1;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const angle = world.march + range(world.rng, -1.7, 1.7);
+    const dist = range(world.rng, near, far);
+    const spot = { x: origin.x + Math.sin(angle) * dist, z: origin.z + Math.cos(angle) * dist };
+    let gap = Infinity;
+    for (const foe of world.foes) gap = Math.min(gap, distance(foe.pos, spot) - FOES[foe.kind].radius);
+    if (gap > 2.2) return spot;
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = spot;
+    }
+  }
+  return best;
+}
+
+/** Grows one foe out of the soil. When the field is full the Code ripens an existing foe instead. */
+export function spawnFoe(
+  world: World,
+  kind: FoeKind,
+  category: ToolCategory,
+  value: number,
+  options: SpawnOptions = {},
+): Foe | null {
+  const practice = options.practice === true;
+  const living = world.foes.filter((f) => f.phase !== 'dying');
+  if (living.length >= MAX_FOES && kind !== 'boss') {
+    const host = living.find((f) => !f.practice);
+    if (host && !practice) {
+      host.value += value;
+      world.stats.pendingCode += value;
+    }
+    return null;
+  }
+  const spec = FOES[kind];
+  const pos = options.at ?? pickSpot(world, kind);
+  const foe: Foe = {
+    id: allocId(world),
+    kind,
+    category,
+    pos: { ...pos },
+    hp: spec.hp,
+    maxHp: spec.hp,
+    phase: 'rising',
+    phaseT: 0,
+    age: 0,
+    value: practice ? 0 : value,
+    practice,
+    marked: false,
+    attackT: kind === 'boss' ? spec.riseTime + 1.2 : range(world.rng, 2, 5),
+    frozen: 0,
+    look: Math.floor(nextRandom(world.rng) * 0xffffffff),
+    hitFlash: 0,
+  };
+  world.foes.push(foe);
+  if (!practice) world.stats.pendingCode += foe.value;
+  if (kind === 'boss') world.stats.bosses += 1;
+  emit(world, { type: 'spawn', foeId: foe.id, kind, x: pos.x, z: pos.z });
+  return foe;
+}
+
+export function hasLivingBoss(world: World): boolean {
+  return world.foes.some((f) => f.kind === 'boss' && f.phase !== 'dying');
+}
