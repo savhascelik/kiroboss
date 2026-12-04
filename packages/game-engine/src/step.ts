@@ -1,6 +1,7 @@
 import { resolveOverlaps, stepFoe } from './foes.js';
 import { stepHero } from './hero-ai.js';
 import { stepOrbs } from './orbs.js';
+import { refreshRound } from './show/round.js';
 import type { World } from './types.js';
 import { trimFx } from './world.js';
 
@@ -30,6 +31,7 @@ export function stepWorld(world: World, dt: number): void {
   const sdt = dt * world.timeScale;
   if (sdt <= 0) {
     settle(world, dt);
+    refreshRound(world);
     return;
   }
   world.time += sdt;
@@ -41,4 +43,5 @@ export function stepWorld(world: World, dt: number): void {
   resolveOverlaps(world);
   stepOrbs(world, sdt);
   trimFx(world);
+  refreshRound(world);
 }

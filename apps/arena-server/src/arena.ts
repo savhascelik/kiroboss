@@ -63,11 +63,11 @@ export class Arena {
       }
       case 'duel.request':
         if (!limits.duelRequests.take()) return peer.rateLimited();
-        return this.fail(peer, this.duels.request(peer, m.to));
+        return this.fail(peer, this.duels.request(peer, m.to, m.weapon));
       case 'duel.answer':
-        return this.fail(peer, this.duels.answer(peer, m.duelId, m.accept));
+        return this.fail(peer, this.duels.answer(peer, m.duelId, m.accept, m.weapon));
       case 'duel.bot':
-        return this.fail(peer, this.duels.bot(peer));
+        return this.fail(peer, this.duels.bot(peer, m.weapon));
       case 'duel.input':
         return this.fail(peer, this.duels.input(peer, m.duelId, m.input));
       case 'duel.forfeit':

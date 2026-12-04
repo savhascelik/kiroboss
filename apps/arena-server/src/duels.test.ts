@@ -1,4 +1,5 @@
-import { DUEL_ID_PATTERN, GHOST_COLOR, GHOST_HANDLE } from '@kiro-boss/protocol';
+import { DuelSim } from '@kiro-boss/game-engine';
+import { DUEL_ID_PATTERN, GHOST_COLOR, GHOST_HANDLE, ghostWeapon } from '@kiro-boss/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { freshHandle, startServer, TestClient, type TestServer } from './test-client.js';
 let ts: TestServer;
@@ -94,6 +95,43 @@ describe('player duels', () => {
     expect(await a.error()).toBe('not-in-room');
   });
 });
+describe('duel weapons', () => {
+  it('starts a player duel with the challenger and the answering weapon', async () => {
+    const a = await joined();
+    const b = await joined();
+    a.send({ t: 'duel.request', to: b.peerId, weapon: 'hammer' });
+    const { duelId } = await b.next('duel.invite');
+    b.send({ t: 'duel.answer', duelId, accept: true, weapon: 'daggers' });
+    expect((await a.next('duel.start')).weapons).toEqual(['hammer', 'daggers']);
+    expect((await b.next('duel.start')).weapons).toEqual(['hammer', 'daggers']);
+    expect(a.invalid + b.invalid).toBe(0);
+  });
+
+  it('uses the crescent blade when an older client names no weapon', async () => {
+    const a = await joined();
+    const b = await joined();
+    const duelId = await invite(a, b);
+    b.send({ t: 'duel.answer', duelId, accept: true });
+    expect((await a.next('duel.start')).weapons).toEqual(['crescent', 'crescent']);
+    const c = await joined();
+    c.send({ t: 'duel.bot' });
+    const start = await c.next('duel.start');
+    expect(start.weapons).toEqual(['crescent', ghostWeapon(start.seed)]);
+  });
+
+  it('gives the ghost its seeded weapon and runs the same match as a local sim', async () => {
+    const a = await joined();
+    a.send({ t: 'duel.bot', weapon: 'lance' });
+    const start = await a.next('duel.start');
+    expect(start.weapons).toEqual(['lance', ghostWeapon(start.seed)]);
+    const end = await a.next('duel.end', 10_000);
+    const local = new DuelSim({ seed: start.seed, ghost: 1, weapons: start.weapons });
+    while (!local.result) local.tick();
+    expect(end.result).toEqual(local.result);
+    expect(a.invalid).toBe(0);
+  });
+});
+
 describe('Duel Champion Ghost', () => {
   it('starts at once with zero wait and runs to a result', async () => {
     const a = await joined();

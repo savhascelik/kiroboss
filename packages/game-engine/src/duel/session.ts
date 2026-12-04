@@ -15,6 +15,7 @@ import {
 import type { ReplayPlayer } from '../show-types.js';
 import { TICK } from '../tuning.js';
 import type { World } from '../types.js';
+import { knockoutReplay, SnapshotRing, type ReplaySetup } from './knockout-replay.js';
 import { RemoteDuel } from './mirror.js';
 import { DuelProjection } from './project.js';
 import { DuelSim } from './sim.js';
@@ -49,12 +50,16 @@ class GhostDuel implements DuelSession {
   readonly weapons: [WeaponFamily, WeaponFamily];
   private readonly sim: DuelSim;
   private readonly view: DuelProjection;
+  private readonly setup: ReplaySetup;
+  private readonly ring = new SnapshotRing();
   private accumulator = 0;
   constructor(seed: number, weapon: WeaponFamily) {
     this.duelId = `dlocal${seed >>> 0}`;
     this.weapons = [weapon, ghostWeapon(seed)];
     this.sim = new DuelSim({ seed, ghost: 1, weapons: this.weapons });
-    this.view = new DuelProjection(seed, 0, { handle: GHOST_HANDLE, name: GHOST_NAME, color: GHOST_COLOR, ghost: true });
+    const opponent = { handle: GHOST_HANDLE, name: GHOST_NAME, color: GHOST_COLOR, ghost: true };
+    this.setup = { seed, you: 0, opponent, weapons: this.weapons };
+    this.view = new DuelProjection(seed, 0, opponent, this.weapons);
     this.view.apply(this.sim.snapshot());
   }
   get world(): World {
@@ -71,19 +76,22 @@ class GhostDuel implements DuelSession {
   }
   advance(dt: number): void {
     this.accumulator += Math.min(Math.max(dt, 0), 0.25);
-    let ticked = false;
     while (this.accumulator >= TICK) {
       this.accumulator -= TICK;
+      if (this.sim.result) break;
       this.sim.tick();
-      ticked = true;
+      const snapshot = this.sim.snapshot();
+      this.ring.push(snapshot);
+      this.view.apply(snapshot);
     }
-    if (ticked) this.view.apply(this.sim.snapshot());
+    const result = this.sim.result;
+    if (result) this.view.applyResult(result);
     this.view.step(dt);
   }
   applySnapshot(): void {}
   finish(): void {}
   knockoutReplay(): ReplayPlayer | null {
-    return null;
+    return knockoutReplay(this.setup, this.ring, this.sim.result);
   }
 }
 /** Local duel against the Duel Champion Ghost (side 1), with zero wait and zero network. */

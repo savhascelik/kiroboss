@@ -1,5 +1,7 @@
-import { sessionRoleFor, strikeStyleForModel, type KiroEvent } from '@kiro-boss/protocol';
+import { folderLabel, sessionRoleFor, spiritForSession, strikeStyleForModel, type KiroEvent } from '@kiro-boss/protocol';
 import { range } from './rng.js';
+import { finishRound, startRound } from './show/round.js';
+import { restyle } from './show/words.js';
 import type { Hero, World } from './types.js';
 import { allocId, emit, leadHero } from './world.js';
 
@@ -12,7 +14,8 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
   const existing = findHero(world, event.sessionId);
   if (existing) {
     if (existing.action === 'leave') existing.action = 'idle';
-    if (event.model) existing.style = strikeStyleForModel(event.model);
+    if (event.model) restyle(world, existing, strikeStyleForModel(event.model));
+    if (existing.role !== 'main' && existing.peerId === null && existing.folder === null) existing.folder = folderLabel(event.cwd);
     return existing;
   }
   const hasMain = world.heroes.some((h) => h.role === 'main');
@@ -38,9 +41,10 @@ export function ensureHero(world: World, event: KiroEvent): Hero {
     strikes: 0,
     hitDone: false,
     presence: role === 'main' ? 1 : 0,
-    spirit: null,
+    // Every local session but this window's own gets a stable color of its own; pearl stays the player's.
+    spirit: role === 'main' ? null : spiritForSession(event.sessionId),
     label: null,
-    folder: null,
+    folder: role === 'main' ? null : folderLabel(event.cwd),
     peerId: null,
   };
   world.heroes.push(hero);
@@ -56,6 +60,7 @@ export function markSessionActive(world: World, sessionId: string): void {
   if (!world.activeSessions.includes(sessionId)) world.activeSessions.push(sessionId);
   if (!world.running) {
     world.running = true;
+    startRound(world);
     emit(world, { type: 'resume' });
   }
 }
@@ -70,6 +75,7 @@ export function markSessionStopped(world: World, sessionId: string): void {
   }
   if (world.running && world.activeSessions.length === 0) {
     world.running = false;
+    finishRound(world);
     world.stats.rounds += 1;
     emit(world, { type: 'pause' });
   }

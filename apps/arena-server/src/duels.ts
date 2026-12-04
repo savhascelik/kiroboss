@@ -1,12 +1,15 @@
 import { DuelSim } from '@kiro-boss/game-engine';
 import {
+  DEFAULT_DUEL_WEAPON,
   GHOST_COLOR,
   GHOST_HANDLE,
+  ghostWeapon,
   type ArenaErrorReason,
   type DuelInput,
   type DuelOpponent,
   type DuelResult,
   type DuelSide,
+  type WeaponFamily,
 } from '@kiro-boss/protocol';
 import { memberOf, newId, newSeed, type Peer } from './peer.js';
 import type { RoomHub } from './rooms.js';
@@ -19,6 +22,8 @@ interface Invite {
   id: string;
   from: Peer;
   to: Peer;
+  /** The challenger's weapon, chosen before the request. */
+  weapon: WeaponFamily;
   timer: ReturnType<typeof setTimeout>;
 }
 interface LiveDuel {
@@ -44,7 +49,7 @@ export class DuelHub {
     private readonly rooms: RoomHub,
     private readonly options: DuelHubOptions,
   ) {}
-  request(peer: Peer, to: string): Outcome {
+  request(peer: Peer, to: string, weapon: WeaponFamily = DEFAULT_DUEL_WEAPON): Outcome {
     if (!this.rooms.roomOf(peer)) return 'not-in-room';
     if (to === peer.id) return 'bad-message';
     const target = this.rooms.neighbour(peer, to);
@@ -53,14 +58,14 @@ export class DuelHub {
     const id = newId('d');
     const timer = setTimeout(() => this.decline(id), this.options.inviteSeconds * 1000);
     timer.unref();
-    this.invites.set(id, { id, from: peer, to: target, timer });
+    this.invites.set(id, { id, from: peer, to: target, weapon, timer });
     peer.inviteId = id;
     target.inviteId = id;
     peer.send({ t: 'duel.sent', duelId: id, to: target.id });
     target.send({ t: 'duel.invite', duelId: id, from: memberOf(peer) });
     return null;
   }
-  answer(peer: Peer, duelId: string, accept: boolean): Outcome {
+  answer(peer: Peer, duelId: string, accept: boolean, weapon: WeaponFamily = DEFAULT_DUEL_WEAPON): Outcome {
     const invite = this.invites.get(duelId);
     if (!invite || invite.to !== peer) return 'duel-missing';
     if (!accept) {
@@ -68,13 +73,13 @@ export class DuelHub {
       return null;
     }
     this.dropInvite(invite);
-    this.start(duelId, invite.from, invite.to);
+    this.start(duelId, invite.from, invite.to, invite.weapon, weapon);
     return null;
   }
   /** Starts a duel against the Duel Champion Ghost at once. */
-  bot(peer: Peer): Outcome {
+  bot(peer: Peer, weapon: WeaponFamily = DEFAULT_DUEL_WEAPON): Outcome {
     if (busy(peer)) return 'peer-busy';
-    this.start(newId('d'), peer, null);
+    this.start(newId('d'), peer, null, weapon, null);
     return null;
   }
   input(peer: Peer, duelId: string, input: DuelInput): Outcome {
@@ -119,9 +124,11 @@ export class DuelHub {
     this.dropInvite(invite);
     for (const p of [invite.from, invite.to]) if (p !== gone) p.send({ t: 'duel.declined', duelId });
   }
-  private start(id: string, a: Peer, b: Peer | null): void {
+  /** Side 1 is the ghost when  is null; its weapon then comes from the seed. */
+  private start(id: string, a: Peer, b: Peer | null, weaponA: WeaponFamily, weaponB: WeaponFamily | null): void {
     const seed = newSeed();
-    const sim = new DuelSim({ seed, ghost: b ? null : 1 });
+    const weapons: [WeaponFamily, WeaponFamily] = [weaponA, b ? (weaponB ?? DEFAULT_DUEL_WEAPON) : ghostWeapon(seed)];
+    const sim = new DuelSim({ seed, ghost: b ? null : 1, weapons });
     const duel: LiveDuel = { id, sim, sides: [a, b] };
     this.duels.set(id, duel);
     const opponentOf = (p: Peer | null): DuelOpponent =>
@@ -129,11 +136,11 @@ export class DuelHub {
         ? { kind: 'player', peerId: p.id, handle: p.handle ?? '', color: p.color }
         : { kind: 'ghost', handle: GHOST_HANDLE, color: GHOST_COLOR };
     a.duelId = id;
-    a.send({ t: 'duel.start', duelId: id, seed, you: 0, opponent: opponentOf(b) });
+    a.send({ t: 'duel.start', duelId: id, seed, you: 0, opponent: opponentOf(b), weapons });
     this.rooms.changed(a);
     if (b) {
       b.duelId = id;
-      b.send({ t: 'duel.start', duelId: id, seed, you: 1, opponent: opponentOf(a) });
+      b.send({ t: 'duel.start', duelId: id, seed, you: 1, opponent: opponentOf(a), weapons });
       this.rooms.changed(b);
     }
     this.ensureLoop();

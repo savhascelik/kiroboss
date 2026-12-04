@@ -1,14 +1,18 @@
 import {
   DUEL_RULES,
+  styleForWeapon,
   type DuelAction,
+  type DuelResult,
   type DuelSide,
   type DuelSnapshot,
   type DuelSpiritSnap,
+  type WeaponFamily,
 } from '@kiro-boss/protocol';
 import { hashString } from '../rng.js';
 import { FOES, STYLES } from '../tuning.js';
 import type { Foe, Hero, HeroAction, World } from '../types.js';
 import { allocId, createWorld, emit, trimFx } from '../world.js';
+import { projectFx, projectResult, type FxContext } from './project-fx.js';
 import type { DuelHud } from './session.js';
 /** How fast drawn spirits close the gap to the latest snapshot (per second). */
 const FOLLOW_RATE = 14;
@@ -30,13 +34,13 @@ interface SideView {
   swing: number;
   last: DuelSpiritSnap | null;
 }
-function makeHero(world: World, side: DuelSide, local: boolean, opponent: DuelHud['opponent']): Hero {
+function makeHero(world: World, side: DuelSide, local: boolean, opponent: DuelHud['opponent'], weapon: WeaponFamily): Hero {
   const x = side === 0 ? -DUEL_RULES.startX : DUEL_RULES.startX;
   return {
     id: allocId(world),
     sessionId: local ? 'duel:you' : 'duel:opponent',
     role: local ? 'main' : 'window',
-    style: 'blade',
+    style: styleForWeapon(weapon),
     pos: { x, z: 0 },
     vel: { x: 0, z: 0 },
     facing: side === 0 ? Math.PI / 2 : -Math.PI / 2,
@@ -65,20 +69,29 @@ export class DuelProjection {
   private readonly sides: [SideView, SideView];
   private readonly pumpkins = new Map<number, Foe>();
   private target: DuelSnapshot | null = null;
-  constructor(seed: number, you: DuelSide, opponent: DuelHud['opponent']) {
+  private readonly fxContext: FxContext;
+  private ended = false;
+  constructor(
+    seed: number,
+    you: DuelSide,
+    opponent: DuelHud['opponent'],
+    readonly weapons: [WeaponFamily, WeaponFamily],
+    quiet = false,
+  ) {
     this.world = createWorld(seed);
     this.world.running = true;
     this.world.timeScale = 1;
     this.world.mode = 'duel';
     // Look across the arena: the camera sits behind the local spirit, facing the opponent.
     this.world.march = you === 0 ? Math.PI / 2 : -Math.PI / 2;
-    const a = makeHero(this.world, 0, you === 0, opponent);
-    const b = makeHero(this.world, 1, you === 1, opponent);
+    const a = makeHero(this.world, 0, you === 0, opponent, weapons[0]);
+    const b = makeHero(this.world, 1, you === 1, opponent, weapons[1]);
     this.world.heroes.push(you === 0 ? a : b, you === 0 ? b : a);
     this.sides = [
       { hero: a, swing: -1, last: null },
       { hero: b, swing: -1, last: null },
     ];
+    this.fxContext = { world: this.world, heroes: [a, b], weapons, quiet };
     this.hud = {
       countdown: DUEL_RULES.countdownSeconds,
       timeLeft: DUEL_RULES.roundSeconds,
@@ -101,16 +114,23 @@ export class DuelProjection {
     hud.charge = [snapshot.spirits[0].charge, snapshot.spirits[1].charge];
     for (const side of [0, 1] as const) this.applySide(side, snapshot.spirits[side]);
     this.applyPumpkins(snapshot);
-    for (const fx of snapshot.fx) {
-      if (fx.kind === 'dash') {
-        const hero = this.heroFor(fx.by);
-        emit(this.world, { type: 'dash', heroId: hero.id, x: hero.pos.x, z: hero.pos.z, facing: hero.facing });
-      } else if (fx.kind === 'hit') {
-        const from = this.heroFor(fx.from);
-        const to = this.heroFor(fx.from === 0 ? 1 : 0);
-        const facing = Math.atan2(to.pos.x - from.pos.x, to.pos.z - from.pos.z);
-        emit(this.world, { type: 'clash', heroId: from.id, targetId: to.id, x: to.pos.x, z: to.pos.z, facing, damage: fx.damage, frost: fx.frost });
-      }
+    for (const fx of snapshot.fx) projectFx(this.fxContext, fx, snapshot);
+  }
+  /** The duel's end, once: a knockout bursts at the loser with the K.O. headline. */
+  applyResult(result: DuelResult): void {
+    if (this.ended) return;
+    this.ended = true;
+    projectResult(this.fxContext, result);
+  }
+  /** Puts the spirits on the latest snapshot at once (a replay's first frame). */
+  jump(): void {
+    const target = this.target;
+    if (!target) return;
+    for (const side of [0, 1] as const) {
+      const hero = this.sides[side].hero;
+      hero.pos.x = target.spirits[side].x;
+      hero.pos.z = target.spirits[side].z;
+      hero.facing = target.spirits[side].facing;
     }
   }
   private applySide(side: DuelSide, snap: DuelSpiritSnap): void {

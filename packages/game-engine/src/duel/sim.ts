@@ -1,5 +1,8 @@
 import {
+  DEFAULT_DUEL_WEAPON,
   DUEL_RULES,
+  ghostWeapon,
+  PEAK_ATTACKS,
   type DuelInput,
   type DuelResult,
   type DuelSide,
@@ -11,6 +14,7 @@ import { TICK } from '../tuning.js';
 import { driveBrain } from './brain.js';
 import { stepPumpkins } from './pumpkins.js';
 import { applyInput, constrain, createSpirit, stepSpirit, type DuelState, type SpiritState } from './spirit.js';
+import { resolveStrikes } from './strikes.js';
 import { AUTO_BRAIN, COUNTDOWN_TICKS, GHOST, ROUND_TICKS, type BrainStyle } from './tuning.js';
 
 export interface DuelSimOptions {
@@ -31,23 +35,36 @@ export class DuelSim {
   private readonly state: DuelState;
   private readonly queue: Array<{ side: DuelSide; input: DuelInput }> = [];
   private readonly ghost: DuelSide | null;
+  private readonly sideWeapons: [WeaponFamily, WeaponFamily];
+  /** Auto takeover brains per side, aimed with each side's peak attack range. */
+  private readonly autoBrains: [BrainStyle, BrainStyle];
 
   constructor(options: DuelSimOptions) {
-    this.ghost = options.ghost ?? null;
+    const ghost = options.ghost ?? null;
+    this.ghost = ghost;
+    const weaponOf = (side: DuelSide) => (ghost === side ? ghostWeapon(options.seed) : DEFAULT_DUEL_WEAPON);
+    const weapons: [WeaponFamily, WeaponFamily] = options.weapons ? [options.weapons[0], options.weapons[1]] : [weaponOf(0), weaponOf(1)];
+    this.sideWeapons = weapons;
+    this.autoBrains = [
+      { ...AUTO_BRAIN, frostRange: PEAK_ATTACKS[weapons[0]].range },
+      { ...AUTO_BRAIN, frostRange: PEAK_ATTACKS[weapons[1]].range },
+    ];
     const rng = { seed: options.seed | 0 };
     const playStart = DUEL_RULES.countdownSeconds;
-    const ghostStyle: BrainStyle = {
+    // The ghost's harvest bias stays the first draw of the duel RNG.
+    const harvestBias = 0.85 + nextRandom(rng) * 0.3;
+    const ghostStyle = (weapon: WeaponFamily): BrainStyle => ({
       think: GHOST.think,
       frostAt: GHOST.frostAt,
-      frostRange: GHOST.frostRange,
-      harvestBias: 0.85 + nextRandom(rng) * 0.3,
-    };
-    const brainFor = (side: DuelSide) => (this.ghost === side ? ghostStyle : null);
+      frostRange: PEAK_ATTACKS[weapon].range - GHOST.frostMargin,
+      harvestBias,
+    });
+    const brainFor = (side: DuelSide) => (ghost === side ? ghostStyle(weapons[side]) : null);
     this.state = {
       tick: 0,
       time: 0,
       rng,
-      spirits: [createSpirit(0, brainFor(0), playStart), createSpirit(1, brainFor(1), playStart)],
+      spirits: [createSpirit(0, brainFor(0), playStart, weapons[0]), createSpirit(1, brainFor(1), playStart, weapons[1])],
       pumpkins: [],
       nextPumpkinId: 1,
       spawnT: 0,
@@ -78,7 +95,7 @@ export class DuelSim {
 
   private control(s: SpiritState): void {
     if (s.brain) driveBrain(this.state, s, s.brain, TICK);
-    else if (this.state.time - s.lastInput > DUEL_RULES.autoAfter) driveBrain(this.state, s, AUTO_BRAIN, TICK);
+    else if (this.state.time - s.lastInput > DUEL_RULES.autoAfter) driveBrain(this.state, s, this.autoBrains[s.side], TICK);
   }
 
   /** One fixed tick (1/60 s). */
@@ -94,11 +111,19 @@ export class DuelSim {
     for (const side of order) this.control(state.spirits[side]);
     for (const side of order) {
       stepSpirit(state, state.spirits[side], TICK);
-      const foe = state.spirits[side === 0 ? 1 : 0];
-      if (foe.hp <= 0) return this.finish(side, 'knockout');
+      if (this.knockedOut(side)) return;
     }
+    resolveStrikes(state);
+    for (const side of [0, 1] as const) if (this.knockedOut(side)) return;
     constrain(state, TICK);
     if (state.tick - COUNTDOWN_TICKS >= ROUND_TICKS) this.finishOnTime();
+  }
+
+  /** Ends the duel when side has knocked its opponent out. */
+  private knockedOut(side: DuelSide): boolean {
+    if (this.state.spirits[side === 0 ? 1 : 0].hp > 0) return false;
+    this.finish(side, 'knockout');
+    return true;
   }
 
   private finishOnTime(): void {
@@ -138,6 +163,11 @@ export class DuelSim {
 
   get result(): DuelResult | null {
     return this.state.result;
+  }
+
+  /** Weapons by side. */
+  get weapons(): [WeaponFamily, WeaponFamily] {
+    return [this.sideWeapons[0], this.sideWeapons[1]];
   }
 
   get tickCount(): number {

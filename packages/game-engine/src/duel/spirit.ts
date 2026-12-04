@@ -1,6 +1,16 @@
-import { DUEL_RULES, type DuelAction, type DuelFx, type DuelInput, type DuelResult, type DuelSide } from '@kiro-boss/protocol';
+import {
+  DUEL_RULES,
+  DUEL_WEAPONS,
+  type DuelAction,
+  type DuelFx,
+  type DuelInput,
+  type DuelResult,
+  type DuelSide,
+  type WeaponFamily,
+} from '@kiro-boss/protocol';
 import type { RngState } from '../rng.js';
 import { findPumpkin, nearestRipe } from './pumpkins.js';
+import { releasePeak, strikeAt, strikeOpponent } from './strikes.js';
 import { DUEL_TUNING, GHOST, type BrainStyle } from './tuning.js';
 
 export type Intent = { kind: 'none' } | { kind: 'point'; x: number; z: number } | { kind: 'opponent' } | { kind: 'pumpkin'; id: number };
@@ -20,13 +30,19 @@ export interface SpiritState {
   dashT: number;
   stagger: number;
   frozen: number;
+  /** Seconds left with weapons locked after a clash. */
+  lock: number;
   intent: Intent;
   frostQueued: boolean;
   /** Sim time (seconds) of the last player input. */
   lastInput: number;
   thinkT: number;
   speed: number;
+  weapon: WeaponFamily;
+  reach: number;
   strikeCooldown: number;
+  /** A melee strike on the opponent waiting out the clash window. */
+  pending: { tick: number; damage: number } | null;
   /** Set for brain-driven sides (ghost); null = player-driven with auto takeover. */
   brain: BrainStyle | null;
 }
@@ -51,8 +67,9 @@ export interface DuelState {
   result: DuelResult | null;
 }
 
-export function createSpirit(side: DuelSide, brain: BrainStyle | null, playStart: number): SpiritState {
+export function createSpirit(side: DuelSide, brain: BrainStyle | null, playStart: number, weapon: WeaponFamily): SpiritState {
   const ghost = brain !== null;
+  const spec = DUEL_WEAPONS[weapon];
   return {
     side,
     x: side === 0 ? -DUEL_RULES.startX : DUEL_RULES.startX,
@@ -68,12 +85,16 @@ export function createSpirit(side: DuelSide, brain: BrainStyle | null, playStart
     dashT: 0,
     stagger: 0,
     frozen: 0,
+    lock: 0,
     intent: { kind: 'none' },
     frostQueued: false,
     lastInput: playStart,
     thinkT: 0,
     speed: ghost ? GHOST.speed : 1,
-    strikeCooldown: DUEL_RULES.strikeCooldown + (ghost ? GHOST.strikeCooldownBonus : 0),
+    weapon,
+    reach: spec.reach,
+    strikeCooldown: spec.cooldown + (ghost ? GHOST.strikeCooldownBonus : 0),
+    pending: null,
     brain,
   };
 }
@@ -98,35 +119,7 @@ export function applyInput(state: DuelState, s: SpiritState, input: DuelInput): 
   }
 }
 
-function hit(state: DuelState, from: SpiritState, damage: number, frost: boolean, freeze: number): void {
-  const target = state.spirits[1 - from.side]!;
-  target.hp = Math.max(0, target.hp - damage);
-  if (frost) target.frozen = Math.max(target.frozen, freeze);
-  else if (target.frozen <= 0) target.stagger = DUEL_RULES.staggerSeconds;
-  emitFx(state, { kind: 'hit', from: from.side, damage, frost });
-}
-
-function releaseFrost(state: DuelState, s: SpiritState): void {
-  s.frostQueued = false;
-  const c = s.charge;
-  if (c < 1) return;
-  s.charge = 0;
-  s.action = 'frost';
-  s.actionT = DUEL_TUNING.frostShow;
-  const foe = state.spirits[1 - s.side]!;
-  s.facing = Math.atan2(foe.x - s.x, foe.z - s.z);
-  if (Math.hypot(foe.x - s.x, foe.z - s.z) <= DUEL_RULES.frostRange) {
-    hit(state, s, DUEL_RULES.frostDamagePerCharge * c, true, DUEL_RULES.frostFreezePerCharge * c);
-  }
-}
-
-function strikeAt(s: SpiritState): void {
-  s.strikeCd = s.strikeCooldown;
-  s.action = 'strike';
-  s.actionT = DUEL_TUNING.strikeShow;
-}
-
-/** One spirit's step: timers, frost, then move, strike or harvest toward its intent. */
+/** One spirit's step: timers, peak attack, then move, strike or harvest toward its intent. */
 export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
   s.strikeCd = Math.max(0, s.strikeCd - dt);
   s.dashCd = Math.max(0, s.dashCd - dt);
@@ -142,7 +135,12 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
     s.action = 'stagger';
     return;
   }
-  if (s.frostQueued) releaseFrost(state, s);
+  if (s.lock > 0) {
+    s.lock = Math.max(0, s.lock - dt);
+    s.action = 'clash';
+    return;
+  }
+  if (s.frostQueued) releasePeak(state, s);
   const foe = state.spirits[1 - s.side]!;
   let tx: number;
   let tz: number;
@@ -167,11 +165,11 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
   const dx = tx - s.x;
   const dz = tz - s.z;
   const d = Math.hypot(dx, dz);
-  if (melee && d <= DUEL_RULES.strikeReach && s.strikeCd <= 0) {
+  if (melee && d <= s.reach && s.strikeCd <= 0) {
     s.facing = Math.atan2(dx, dz);
-    strikeAt(s);
-    if (intent.kind === 'opponent') hit(state, s, DUEL_RULES.strikeDamage, false, 0);
+    if (intent.kind === 'opponent') strikeOpponent(state, s);
     else if (intent.kind === 'pumpkin') {
+      strikeAt(s);
       const p = findPumpkin(state, intent.id)!;
       p.phase = 'cut';
       p.t = 0;
@@ -182,7 +180,7 @@ export function stepSpirit(state: DuelState, s: SpiritState, dt: number): void {
     }
     return;
   }
-  const stop = melee ? DUEL_RULES.strikeReach * DUEL_TUNING.approach : 0.05;
+  const stop = melee ? s.reach * DUEL_TUNING.approach : 0.05;
   if (d <= stop) {
     if (d > 1e-6) s.facing = Math.atan2(dx, dz);
     if (!melee) s.intent = { kind: 'none' };

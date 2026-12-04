@@ -1,4 +1,6 @@
 import { comboStep, techniqueForCategory, weaponForStyle } from '@kiro-boss/protocol';
+import { noteCombo, recordMoment } from './show/round.js';
+import { emitHeadline, fieldNow } from './show/words.js';
 import { FOES, STYLES } from './tuning.js';
 import type { Foe, Hero, World } from './types.js';
 import { allocId, distance, emit } from './world.js';
@@ -18,7 +20,13 @@ export function harvestFoe(world: World, foe: Foe, hero: Hero): void {
   stats.harvests += 1;
   stats.combo += 1;
   stats.bestCombo = Math.max(stats.bestCombo, stats.combo);
+  noteCombo(world);
   emit(world, { type: 'harvest', foeId: foe.id, kind: foe.kind, x: foe.pos.x, z: foe.pos.z, value: foe.value });
+  recordMoment(world, 'harvest', foe.pos.x, foe.pos.z);
+  if (foe.kind === 'boss') {
+    recordMoment(world, 'bossDown', foe.pos.x, foe.pos.z);
+    emitHeadline(world, 'HARVEST', foe.pos.x, foe.pos.z, fieldNow(world));
+  }
 
   const count = foe.practice ? 2 : Math.max(1, Math.min(8, Math.ceil(foe.value / 12)));
   const share = Math.floor(foe.value / count);
@@ -70,6 +78,10 @@ export function resolveStrike(world: World, hero: Hero, target: Foe): void {
     technique: techniqueForCategory(target.category),
     combo: comboStep(hero.strikes),
   });
+  if (crit && hero.peerId === null) {
+    recordMoment(world, 'critical', target.pos.x, target.pos.z);
+    emitHeadline(world, 'CRITICAL', target.pos.x, target.pos.z, fieldNow(world));
+  }
   damageFoe(world, target, damage, hero);
   if (spec.splash <= 0) return;
   for (const other of world.foes) {

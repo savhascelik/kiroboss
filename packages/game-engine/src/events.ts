@@ -1,6 +1,8 @@
-import { toolCategory, type KiroEvent } from '@kiro-boss/protocol';
+import { toolCategory, whisperWordFor, type KiroEvent } from '@kiro-boss/protocol';
 import { range } from './rng.js';
 import { ensureHero, markSessionActive, markSessionStopped } from './sessions.js';
+import { recordMoment } from './show/round.js';
+import { emitHeadline, emitWhisper, fieldNow } from './show/words.js';
 import { hasLivingBoss, spawnFoe } from './spawn.js';
 import {
   CATEGORY_SPAWNS,
@@ -11,7 +13,7 @@ import {
   FOES,
   GIT_LINE_CODE_CAP,
 } from './tuning.js';
-import type { World } from './types.js';
+import type { Foe, Vec2, World } from './types.js';
 import { allocId, emit, leadHero } from './world.js';
 /** A boss rises on every Nth scored tool event of the stream, so Code depends only on real work. */
 export const BOSS_EVERY_TOOL_EVENTS = 15;
@@ -26,9 +28,21 @@ function onToolUse(world: World, event: KiroEvent): void {
   const stats = world.stats;
   const category = toolCategory(event.toolName);
   const plan = CATEGORY_SPAWNS[category];
+  const word = whisperWordFor(category, event.test);
+  /** Grows the category's foes and hangs its word next to the first one (the lead hero when none grew). */
+  const grow = (value: number) => {
+    let first: Foe | null = null;
+    for (let i = 0; i < plan.count; i++) {
+      const foe = spawnFoe(world, plan.kind, category, value);
+      if (!first) first = foe;
+    }
+    if (!word) return;
+    const at = first?.pos ?? leadHero(world)?.pos ?? hero.pos;
+    emitWhisper(world, word, first?.id ?? null, at.x, at.z);
+  };
   if (!scored) {
     // Visible activity only: zero-value foes, no stats, no boss, so local Code stays the same.
-    for (let i = 0; i < plan.count; i++) spawnFoe(world, plan.kind, category, 0);
+    grow(0);
     if (event.test === 'pass') emit(world, { type: 'empower', heroId: hero.id });
     return;
   }
@@ -38,10 +52,11 @@ function onToolUse(world: World, event: KiroEvent): void {
     stats.linesWritten += event.lines;
     value += Math.min(CODE_PER_LINE_CAP, Math.round(event.lines * CODE_PER_LINE));
   }
-  for (let i = 0; i < plan.count; i++) spawnFoe(world, plan.kind, category, value);
+  grow(value);
   if (event.commit === true) {
     stats.commits += 1;
-    spawnFoe(world, 'brute', 'shell', CODE_PER_COMMIT);
+    const brute = spawnFoe(world, 'brute', 'shell', CODE_PER_COMMIT);
+    markCommit(world, brute?.pos ?? hero.pos);
   }
   if (event.test === 'pass') {
     stats.testsPassed += 1;
@@ -50,6 +65,8 @@ function onToolUse(world: World, event: KiroEvent): void {
   } else if (event.test === 'fail') {
     stats.testsFailed += 1;
     stats.combo = 0;
+    recordMoment(world, 'failed', hero.pos.x, hero.pos.z);
+    emitHeadline(world, 'FAILED', hero.pos.x, hero.pos.z, fieldNow(world));
     const boss = world.foes.find((f) => f.kind === 'boss' && f.phase === 'active' && f.roomBossId === null);
     if (boss) boss.attackT = Math.min(boss.attackT, 0.4);
     else if (!hasLivingBoss(world)) spawnFoe(world, 'boss', category, FOES.boss.value);
@@ -73,6 +90,7 @@ function onContribution(world: World, event: KiroEvent): void {
   const value = contributionCode(lines, commits);
   if (value <= 0) return;
   const hero = leadHero(world) ?? ensureHero(world, event);
+  if (commits > 0) markCommit(world, hero.pos);
   stats.pendingCode += value;
   const count = Math.max(1, Math.min(8, Math.ceil(value / 25)));
   const share = Math.floor(value / count);
@@ -88,9 +106,19 @@ function onContribution(world: World, event: KiroEvent): void {
   }
   emit(world, { type: 'contribution', heroId: hero.id, value });
 }
+function markCommit(world: World, at: Vec2): void {
+  recordMoment(world, 'commit', at.x, at.z);
+  emitHeadline(world, 'COMMIT', at.x, at.z, fieldNow(world));
+}
+
 /** Feeds one stream event into the world. Unknown or irrelevant events change nothing. */
 export function applyEvent(world: World, event: KiroEvent): void {
+  applyTrigger(world, event);
+  // Counted after the trigger, so the credits of the event that opens a round belong to that round.
   if (event.credits !== undefined && isScored(event)) world.stats.creditsUsed += event.credits;
+}
+
+function applyTrigger(world: World, event: KiroEvent): void {
   switch (event.trigger) {
     case 'SessionStart':
       ensureHero(world, event);
