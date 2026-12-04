@@ -1,6 +1,6 @@
 {
   "name": "@kiro-boss/arena-server",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "WebSocket arena for boss.flownie.com: shared online field, 1v1 spirit duels and the efficiency leaderboard. Also serves the built showcase.",

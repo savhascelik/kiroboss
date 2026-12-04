@@ -1,6 +1,6 @@
 {
   "name": "kiro-boss-monorepo",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Kiro Boss: an autumn pumpkin-field action show that plays while Kiro works.",
