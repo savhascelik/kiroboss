@@ -36,7 +36,7 @@ This version updates the recorder once (revision 2, adding the shell pass or fai
 - Some hits steal part of the Code flying to the hero. Harvesting the thief returns exactly what it took, and every thief drops its Code back when Kiro stops. Your total never goes down and the leaderboard is unaffected.
 - While Kiro works without events, the field stays restless: pumpkins wake on their own and rare scarecrows, crows and brutes appear. They hold no Code; they give essence, a dim frost mote that speeds up the nova. Essence is never shown as a number and is not on the leaderboard.
 - A failing test or shell command raises gravestones and a scarecrow climbs out; a passing one crumbles them. For shell commands the recorder keeps only pass or fail, never the command or output. Web and mcp tools grow seed-spitting pumpkins. Every four minutes of work bring half a minute of midnight.
-- Code comes only from harvesting what Kiro's real work spawns. In a git repository, line and commit contributions are added when Kiro stops; elsewhere, write tools count the lines they write. Only numbers are kept, never content.
+- Code comes only from harvesting what Kiro's real work spawns. Write tools earn line Code at once from the lines they change. In a git repository that live count is trued up to the real diff when Kiro stops, so nothing counts twice and the total matches git; commits add their Code then too. Only numbers are kept, never content.
 - Efficiency is Code per 100 Kiro credits, using the real credits of each turn when they are known.
 
 ## Kiro credits

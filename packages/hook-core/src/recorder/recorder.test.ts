@@ -123,16 +123,36 @@ describe('recorder contract', () => {
     expect(streamOf('sess_env')).toHaveLength(1);
   });
 
-  it('reports lines for write tools only in non-git folders', () => {
+  it('reports write lines: plain in non-git folders, live and provisional in git repos', () => {
     const text = 'a\nb\nc\nMARKER_CONTENT\n';
+    const replace = { path: 'b.ts', oldStr: 'keep\nMARKER_OLD\nkeep end\n', newStr: 'keep\nMARKER_NEW 1\nMARKER_NEW 2\nkeep end\n' };
     run(['PostToolUse'], { session_id: 'sess_lines', cwd: plain, tool_name: 'fs_write', tool_input: { path: 'a.ts', text } });
     run(['PostToolUse'], { session_id: 'sess_lines', cwd: join(repo), tool_name: 'fs_write', tool_input: { path: 'a.ts', text } });
     run(['PostToolUse'], { session_id: 'sess_lines', cwd: plain, tool_name: 'read_file', tool_input: { path: 'a.ts', text } });
-    const [nonGit, inGit, read] = streamOf('sess_lines');
+    run(['PostToolUse'], { session_id: 'sess_lines', cwd: join(repo), tool_name: 'str_replace', tool_input: replace });
+    run(['PostToolUse'], { session_id: 'sess_lines', cwd: plain, tool_name: 'str_replace', tool_input: replace });
+    const [nonGit, inGit, read, gitReplace, plainReplace] = streamOf('sess_lines');
     expect(nonGit).toMatchObject({ lines: 4, filePath: 'a.ts' });
-    expect(inGit).not.toHaveProperty('lines');
+    expect(nonGit).not.toHaveProperty('provisional');
+    expect(inGit).toMatchObject({ lines: 4, provisional: true });
     expect(read).not.toHaveProperty('lines');
-    expect(readFileSync(join(bossPaths().streamDir, safeSessionFile('sess_lines')), 'utf8')).not.toContain('MARKER_CONTENT');
+    expect(gitReplace).toMatchObject({ lines: 3, provisional: true, filePath: 'b.ts' });
+    expect(plainReplace).toMatchObject({ lines: 4 });
+    expect(plainReplace).not.toHaveProperty('provisional');
+    expect(readFileSync(join(bossPaths().streamDir, safeSessionFile('sess_lines')), 'utf8')).not.toContain('MARKER_');
+  });
+
+  it('prints nothing and exits 0 on bad write inputs in a git repo', () => {
+    const inputs: unknown[] = [null, 'MARKER_TEXT', [1, 2], { oldStr: 7, newStr: { a: 1 } }, { text: 42 }, { newStr: 'x\n'.repeat(5000) }];
+    for (const tool_input of inputs) {
+      const result = run(['PostToolUse'], { session_id: 'sess_lines_bad', cwd: repo, tool_name: 'str_replace', tool_input });
+      expect(result).toMatchObject({ stdout: '', stderr: '', status: 0 });
+    }
+    const lines = streamOf('sess_lines_bad');
+    expect(lines).toHaveLength(inputs.length);
+    expect(lines.at(-1)).toMatchObject({ lines: 2000, provisional: true });
+    expect(lines.slice(0, -1).every((e) => e.lines === undefined)).toBe(true);
+    expect(JSON.stringify(lines)).not.toContain('MARKER_');
   });
 });
 

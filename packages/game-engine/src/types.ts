@@ -1,6 +1,7 @@
 import type { SessionRole, SpiritColor, StrikeStyle, ToolCategory } from '@kiro-boss/protocol';
 import type { CombatTotals, FieldState, FoeAttack, FoeSource, HeroCombat } from './combat-types.js';
 import type { FxEvent } from './fx-types.js';
+import type { LineLedger } from './live-lines.js';
 import type { RngState } from './rng.js';
 import type { ReplayInfo, RoundSummary, RoundTrack, WorldMode } from './show-types.js';
 
@@ -156,6 +157,8 @@ export interface World {
   /** Lifetime field essence harvested; never Code. */
   essence: number;
   crew: CrewState;
+  /** Live write lines awaiting their git truth, and line Code counted above it. */
+  lineLedger: LineLedger;
 }
 
 /** Crew cap and idle leave bookkeeping, on event and simulated time only. */

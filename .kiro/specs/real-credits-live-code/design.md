@@ -26,4 +26,14 @@ CreditFeed --credits message--->  HUD                (CreditView: used, allowanc
 
 ## 3. Live line Code
 
-To be detailed by the section 3 work: a recorder line delta on each write, trued up by the git worker at Stop.
+```text
+write PostToolUse (git) --recorder--> { lines, provisional: true }  --engine--> line Code now, session bucket += lines, Code
+Stop --recorder--> detached git worker --> GitContribution { lines, commits[, baseline] }
+GitContribution --engine--> diff = gitLineCode(lines) - bucket.code; bucket cleared
+```
+
+- Recorder (`lines.ts`, `payload.ts`): in a git repo `lineDeltaFromToolInput` counts a replace (`oldStr`/`newStr` and snake_case or `Text` variants) as removed plus added lines after common ends, else a whole-file `text`/`content` line count, capped at 2000. Non-git folders keep `linesFromToolInput`. Revision 3.
+- Git worker: appends a GitContribution on every completed run, also an empty one (a zero diff still trues the live count down). Its first run in a repository saves the baseline and appends `{ lines: 0, commits: 0, baseline: true }`. A run that loses the lock or the time budget appends nothing; its lines roll into the next run's diff.
+- Protocol: optional booleans `provisional` (write) and `baseline` (GitContribution).
+- Engine (`live-lines.ts`, `world.lineLedger`): a scored provisional write earns `min(80, round(lines x 0.5))` at once, but one bucket never earns past the per-contribution cap (400), and it is noted in the session's bucket. A GitContribution of that session replaces the bucket with the truth: a positive difference is awarded as orbs (with commit Code), a negative one becomes `debt`, paid from the next line Code (live or git). `stats.code` only rises, so the host's score deltas stay safe. `linesWritten` moves by `git - live`.
+- Invariant: line Code credited = sum of git line Code + open buckets + debt, so after the debt is paid the total equals git-only Code. It holds across sessions sharing one repository and across lost worker runs, since every git delta and every bucket is counted exactly once. Unscored events never touch the ledger. Pure and deterministic: no clock, no rng.

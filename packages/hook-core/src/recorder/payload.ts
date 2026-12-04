@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { isBriefPrompt, toolCategory, type KiroEvent, type TestOutcome, type Trigger } from '@kiro-boss/protocol';
-import { linesFromToolInput } from './lines.js';
+import { lineDeltaFromToolInput, linesFromToolInput } from './lines.js';
 import { safePrompt } from './redact.js';
 
 const TEST_COMMAND =
@@ -14,7 +14,7 @@ export interface PayloadContext {
   at: number;
   /** Session id from the environment, used when the payload has none. */
   envSessionId?: string;
-  /** True when cwd is inside a git work tree: lines then come only from the git worker. */
+  /** True when cwd is inside a git work tree: write lines are then a provisional live delta. */
   inGit: boolean;
 }
 
@@ -93,9 +93,11 @@ export function toEvent(payload: Record<string, unknown>, context: PayloadContex
     if (test) event.test = test;
     const shell = shellOutcome(toolName, payload.tool_response);
     if (shell) event.shell = shell;
-    if (!context.inGit && toolCategory(toolName) === 'write') {
-      const lines = linesFromToolInput(input);
+    if (toolCategory(toolName) === 'write') {
+      // In git the count is live and provisional: the git worker trues it up at Stop.
+      const lines = context.inGit ? lineDeltaFromToolInput(input) : linesFromToolInput(input);
       if (lines > 0) event.lines = lines;
+      if (lines > 0 && context.inGit) event.provisional = true;
     }
   } else {
     const filePath = fileBasename(payload, null);

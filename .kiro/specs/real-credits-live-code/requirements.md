@@ -19,5 +19,7 @@
 
 ## 3. Live line-based Code with Stop reconciliation
 
-- R3.1 In git repositories too, each write `PostToolUse` carries an immediate line delta counted by the recorder from the tool input (never stored).
-- R3.2 At Stop the git worker's real diff trues the round's live line Code up to the git result, so nothing counts twice and the total equals git-only Code. Non-git behavior is unchanged. The recorder revision is bumped; the hook contract stays.
+- R3.1 In git repositories too, each write `PostToolUse` carries an immediate line delta counted by the recorder from the tool input and marked `provisional`: a replace counts removed plus added lines after the common leading and trailing lines (|new - old| plus each changed line on both sides, as git counts a diff); a whole-file write counts its lines. Content is never stored.
+- R3.2 At Stop the git worker's real diff trues the session's live line Code up to the git result, so nothing counts twice and live plus reconciled line Code equals git-only line Code. Banked Code never goes down: Code counted live above the truth is taken from later line Code. The worker's first run in a repository only saves a baseline; that round's live lines stand.
+- R3.3 Non-git behavior is unchanged: write lines count as before, with no reconciliation. Older recorders without `provisional` behave as before.
+- R3.4 The recorder revision is bumped to 3 so the extension offers its one-time update. The hook contract stays: prints nothing, exits 0, 3 s STDIN timeout, under 250 ms, never stores `tool_input` or `tool_response`.

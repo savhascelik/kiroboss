@@ -8,15 +8,8 @@ import { ensureHero, expireIdleSessions, markSessionActive, markSessionStopped }
 import { recordMoment } from './show/round.js';
 import { emitHeadline, emitWhisper, fieldNow } from './show/words.js';
 import { hasLivingBoss, spawnFoe } from './spawn.js';
-import {
-  CATEGORY_SPAWNS,
-  CODE_PER_COMMIT,
-  CODE_PER_LINE,
-  CODE_PER_LINE_CAP,
-  EMPOWER_STRIKES,
-  FOES,
-  GIT_LINE_CODE_CAP,
-} from './tuning.js';
+import { gitLineCode, reconcileLines, writeLineCode } from './live-lines.js';
+import { CATEGORY_SPAWNS, CODE_PER_COMMIT, EMPOWER_STRIKES, FOES } from './tuning.js';
 import type { Foe, Vec2, World } from './types.js';
 import { allocId, emit, leadHero } from './world.js';
 /** A boss rises on every Nth scored tool event of the stream, so Code depends only on real work. */
@@ -54,7 +47,7 @@ function onToolUse(world: World, event: KiroEvent): void {
   let value = FOES[plan.kind].value;
   if (category === 'write' && event.lines !== undefined) {
     stats.linesWritten += event.lines;
-    value += Math.min(CODE_PER_LINE_CAP, Math.round(event.lines * CODE_PER_LINE));
+    value += writeLineCode(world, event, event.lines);
   }
   grow(value);
   if (event.commit === true) {
@@ -79,9 +72,9 @@ function onToolUse(world: World, event: KiroEvent): void {
     spawnFoe(world, 'boss', category, FOES.boss.value);
   }
 }
-/** Code of one git contribution: written lines (capped) plus a fixed amount per commit. */
+/** Code of one git contribution with no live lines before it: written lines (capped) plus a fixed amount per commit. */
 export function contributionCode(lines: number, commits: number): number {
-  return Math.min(GIT_LINE_CODE_CAP, Math.round(Math.max(0, lines) * CODE_PER_LINE)) + CODE_PER_COMMIT * Math.max(0, commits);
+  return gitLineCode(lines) + CODE_PER_COMMIT * Math.max(0, commits);
 }
 /**
  * A failing test or shell command raises a cluster of graves with one climber; a later pass
@@ -91,15 +84,16 @@ function onRunOutcome(world: World, event: KiroEvent): void {
   if (event.test === 'fail' || event.shell === 'fail') raiseGraves(world, GRAVES.cluster, 1);
   else if (event.test === 'pass' || event.shell === 'pass') crumbleGraves(world);
 }
-/** Git work counted at Stop arrives as Code orbs that gather at the lead hero. */
+/** Git work counted at Stop trues up the session's live lines; what is left arrives as Code orbs at the lead hero. */
 function onContribution(world: World, event: KiroEvent): void {
   if (!isScored(event)) return;
   const lines = Math.max(0, Math.floor(event.lines ?? 0));
   const commits = Math.max(0, Math.floor(event.commits ?? 0));
   const stats = world.stats;
-  stats.linesWritten += lines;
+  const reconciled = reconcileLines(world, event, lines);
+  stats.linesWritten = Math.max(0, stats.linesWritten + reconciled.lines);
   stats.commits += commits;
-  const value = contributionCode(lines, commits);
+  const value = reconciled.code + CODE_PER_COMMIT * commits;
   if (value <= 0) return;
   const hero = leadHero(world) ?? ensureHero(world, event);
   if (commits > 0) markCommit(world, hero.pos);

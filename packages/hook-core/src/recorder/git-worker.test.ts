@@ -52,12 +52,12 @@ beforeAll(async () => {
 afterAll(() => removeDir(root));
 
 describe('git contribution at Stop', () => {
-  it('saves a baseline first, so existing history never counts', async () => {
+  it('saves a baseline first, so existing history never counts, and marks it', async () => {
     expect(bossPaths().home).toBe(state.home);
     writeFileSync(join(repo, 'src', 'wip.txt'), lines(7, 'wip'));
-    await stopAndSettle(0);
+    await stopAndSettle(1);
     expect(stateFiles().filter((f) => f.endsWith('.json'))).toHaveLength(1);
-    expect(contributions()).toEqual([]);
+    expect(contributions()).toEqual([expect.objectContaining({ trigger: 'GitContribution', lines: 0, commits: 0, baseline: true })]);
   }, 20_000);
 
   it('counts committed and dirty lines since the last Stop without touching the index', async () => {
@@ -66,8 +66,8 @@ describe('git contribution at Stop', () => {
     git(repo, ['commit', '-q', '-m', 'feature']);
     const porcelain = git(repo, ['status', '--porcelain']);
     const index = indexBytes();
-    await stopAndSettle(1);
-    const [event] = contributions();
+    await stopAndSettle(2);
+    const event = contributions()[1];
     expect(event).toMatchObject({ v: 1, trigger: 'GitContribution', sessionId: SESSION, commits: 1 });
     expect(Number(event?.lines)).toBeGreaterThanOrEqual(30);
     expect(Number(event?.lines)).toBeLessThan(40);
@@ -78,12 +78,18 @@ describe('git contribution at Stop', () => {
 
   it('counts untracked files once: when they are committed later nothing is added twice', async () => {
     writeFileSync(join(repo, 'src', 'fresh.ts'), lines(12, 'fresh'));
-    await stopAndSettle(2);
-    expect(contributions()[1]).toMatchObject({ lines: 12, commits: 0 });
+    await stopAndSettle(3);
+    expect(contributions()[2]).toMatchObject({ lines: 12, commits: 0 });
     git(repo, ['add', 'src/fresh.ts']);
     git(repo, ['commit', '-q', '-m', 'fresh']);
-    await stopAndSettle(3);
-    expect(contributions()[2]).toMatchObject({ lines: 0, commits: 1 });
+    await stopAndSettle(4);
+    expect(contributions()[3]).toMatchObject({ lines: 0, commits: 1 });
+  }, 20_000);
+
+  it('appends an empty contribution too, so live lines of a round with no diff are trued down', async () => {
+    await stopAndSettle(5);
+    expect(contributions()[4]).toMatchObject({ lines: 0, commits: 0 });
+    expect(contributions()[4]).not.toHaveProperty('baseline');
   }, 20_000);
 
   it('does nothing outside a repository or without arguments', () => {

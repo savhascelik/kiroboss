@@ -3,8 +3,8 @@ import { RECORDER_REVISION, updateOfferKey } from './index.js';
 
 describe('updateOfferKey', () => {
   it('joins the version and the recorder revision', () => {
-    expect(RECORDER_REVISION).toBe(2);
-    expect(updateOfferKey('1.0.0', RECORDER_REVISION)).toBe('1.0.0+r2');
+    expect(RECORDER_REVISION).toBe(3);
+    expect(updateOfferKey('1.0.0', RECORDER_REVISION)).toBe('1.0.0+r3');
   });
 
   it('differs between revisions of the same version', () => {

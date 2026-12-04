@@ -64,7 +64,8 @@ Only the full arena tab can leave the main window; the Activity Bar view stays w
 
 - Code is earned only by harvesting what Kiro's real work spawns. Player clicks, toys, dodges and the monsters that wake without an event never add Code. Stolen Code always comes back, so the total never goes down.
 - Essence and the round grade are local play measures. Neither is part of the efficiency metric or the leaderboard.
-- In a git repository, the recorder adds a line and commit contribution at `Stop` (computed in a detached background worker, so the hook stays fast). In a folder without git, write tools count the lines they write. Only numbers are kept, never content.
+- Line Code is live. Every write tool call carries a line count the recorder takes from the tool input: a replace counts removed plus added lines, a whole-file write its line count. Only the number is kept, never content.
+- In a git repository that live count is provisional. At `Stop` a detached background worker (so the hook stays fast) computes the real line and commit delta, and the round's live line Code is trued up to it: the difference is added, or, when the live count was higher, taken from the next line Code. Banked Code never goes down, nothing counts twice, and the total equals what git alone would give. The first `Stop` in a repository only saves a git baseline, so that round's live lines stand. In a folder without git, the write lines count as before, with no reconciliation.
 - Efficiency is Code per 100 Kiro credits, using each turn's real credits when they are known.
 
 ## Kiro credits

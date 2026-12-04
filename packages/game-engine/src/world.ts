@@ -1,4 +1,5 @@
 import { MIDNIGHT, RESTLESS, SURPRISE } from './field/field-tuning.js';
+import { createLineLedger } from './live-lines.js';
 import { range } from './rng.js';
 import { FX_KEEP_SECONDS } from './tuning.js';
 import type { FieldState, FxEvent, Vec2, World } from './types.js';
@@ -59,6 +60,7 @@ export function createWorld(seed: number): World {
     field: createField(seed),
     essence: 0,
     crew: { overflow: [], seen: {} },
+    lineLedger: createLineLedger(),
     stats: {
       code: 0,
       pendingCode: 0,

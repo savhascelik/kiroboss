@@ -42,10 +42,17 @@ export interface KiroEvent {
    */
   shell?: TestOutcome;
   /**
-   * Lines written: counted from a write tool's input in non-git folders, or the
-   * line delta of a GitContribution. Content is never stored.
+   * Lines written: counted from a write tool's input, or the line delta of a
+   * GitContribution. Content is never stored.
    */
   lines?: number;
+  /**
+   * True when `lines` of a write is a live count inside a git repository: the
+   * session's next GitContribution trues it up to the real diff.
+   */
+  provisional?: boolean;
+  /** GitContribution only: the worker's first run in this repository, no git truth yet. */
+  baseline?: boolean;
   /** True when a shell call was a successful commit (demo and showcase). */
   commit?: boolean;
   /** Commits since the previous contribution (GitContribution only). */
@@ -111,6 +118,8 @@ export function isKiroEvent(value: unknown): value is KiroEvent {
     optional(value.model, 'string') &&
     optional(value.brief, 'boolean') &&
     optional(value.commit, 'boolean') &&
+    optional(value.provisional, 'boolean') &&
+    optional(value.baseline, 'boolean') &&
     optional(value.promptRedactionFailed, 'boolean')
   );
 }

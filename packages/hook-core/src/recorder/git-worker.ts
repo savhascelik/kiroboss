@@ -59,8 +59,9 @@ function repoKey(top: string): string {
 
 /**
  * Background worker started at Stop in a git repository. Computes the line and commit
- * delta since the previous Stop and appends one GitContribution line. The first run
- * only saves a baseline, so existing history never counts. Never stages, never
+ * delta since the previous Stop and appends one GitContribution line, the git truth the
+ * session's live write lines are trued up to. The first run only saves a baseline (so
+ * existing history never counts) and appends a `baseline` line. Never stages, never
  * writes the index, never stores content.
  */
 export function runGitWorker(sessionId: string | undefined, cwd: string | undefined, paths: BossPaths = recorderPaths()): void {
@@ -100,6 +101,8 @@ function contribute(sessionId: string, cwd: string, top: string, stateFile: stri
   const prev = readState(stateFile);
   if (!prev) {
     writeState(stateFile, { head, dirty });
+    // No git truth for this round: its live lines stand.
+    appendEvent(paths, { v: 1, at: Date.now(), trigger: 'GitContribution', sessionId, cwd, lines: 0, commits: 0, baseline: true });
     return;
   }
   let commits = 0;
@@ -119,6 +122,6 @@ function contribute(sessionId: string, cwd: string, top: string, stateFile: stri
   const lines = Math.min(MAX_CONTRIBUTION_LINES, Math.max(0, committed + dirty - prev.dirty));
   commits = Math.min(MAX_CONTRIBUTION_COMMITS, commits);
   writeState(stateFile, { head, dirty });
-  if (lines === 0 && commits === 0) return;
+  // Appended even when empty: a zero diff still trues the round's live lines down.
   appendEvent(paths, { v: 1, at: Date.now(), trigger: 'GitContribution', sessionId, cwd, lines, commits });
 }
