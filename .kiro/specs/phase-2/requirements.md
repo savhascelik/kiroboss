@@ -46,7 +46,7 @@ Requirements for what Kiro Boss 1.0.0 ships on top of the visual core. Decisions
 ## 4. Packaging
 
 4.1 `pnpm package` shall produce `kiro-boss-1.0.0.vsix` at the repository root from a stage that holds only shipped files.
-4.2 The VSIX manifest shall carry `name: kiro-boss`, `publisher: savhascelik`, `version: 1.0.0`, repository `https://github.com/savhascelik/kiro-boss.git`, homepage `https://boss.flownie.com` and the 128x128 `media/icon.png`, and no `node_modules` or `workspace:` specifier.
+4.2 The VSIX manifest shall carry `name: kiro-boss`, `publisher: savhascelik`, `version: 1.0.0`, repository `https://github.com/savhascelik/kiroboss.git`, homepage `https://boss.flownie.com` and the 128x128 `media/icon.png`, and no `node_modules` or `workspace:` specifier.
 4.3 The Activity Bar icon shall be a separate monochrome SVG. The store icon shall be original procedural art with its SVG source next to it.
 4.4 `THIRD_PARTY_NOTICES.md` shall list every bundled package with its full license text.
 4.5 Both READMEs shall end with the independent community extension note.

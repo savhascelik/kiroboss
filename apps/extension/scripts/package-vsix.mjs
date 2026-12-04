@@ -11,7 +11,7 @@ const stage = resolve(ext, 'dist/vsix-stage');
 const workspaceManifest = JSON.parse(readFileSync(resolve(ext, 'package.json'), 'utf8'));
 
 const NAME = 'kiro-boss';
-const REPOSITORY = 'https://github.com/savhascelik/kiro-boss.git';
+const REPOSITORY = 'https://github.com/savhascelik/kiroboss.git';
 const TEXT_FILES = new Set(['.json', '.md', '.cjs', '.js', '.mjs', '.css', '.svg', '']);
 
 /** [source, path inside the stage] */
@@ -41,7 +41,7 @@ function shippingManifest(source) {
     galleryBanner: { color: '#0e0b16', theme: 'dark' },
     repository: { type: 'git', url: REPOSITORY },
     homepage: 'https://boss.flownie.com',
-    bugs: { url: 'https://github.com/savhascelik/kiro-boss/issues' },
+    bugs: { url: 'https://github.com/savhascelik/kiroboss/issues' },
   };
 }
 
