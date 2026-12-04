@@ -21,6 +21,7 @@ export const CREDIT_COST: Readonly<Record<StreamTrigger, number>> = {
   PostToolUse: 0.2,
   Stop: 0,
   GitContribution: 0,
+  CreditUsage: 0,
 };
 
 export function modelWeight(model: string | null | undefined): number {

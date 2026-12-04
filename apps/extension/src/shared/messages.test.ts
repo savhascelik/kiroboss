@@ -5,7 +5,7 @@ import { isHostMessage, isWebviewMessage, type HostMessage, type InitState, type
 const event: KiroEvent = { v: 1, at: 1, trigger: 'PostToolUse', sessionId: 'sess_a', toolName: 'fs_write', origin: 'self', scored: true, credits: 0.2 };
 const init: InitState = {
   version: '1.0.0',
-  budget: 100,
+  credits: { used: 436.8, allowance: 1000, source: 'real' },
   model: 'auto',
   muted: true,
   demo: false,
@@ -20,7 +20,8 @@ const hostMessages: HostMessage[] = [
   { type: 'init', state: init },
   { type: 'events', events: [event] },
   { type: 'model', model: null },
-  { type: 'budget', credits: 250 },
+  { type: 'credits', credits: { used: 1012.5, allowance: 1000, source: 'mixed' } },
+  { type: 'credits', credits: { used: 0, allowance: 1000, source: 'estimated' } },
   { type: 'setup', setup: { status: 'installed', dataDir: 'C:/tmp/home/.kiro/kiro-boss' } },
   { type: 'setup', setup: { status: 'untrusted' } },
   { type: 'windows', windows: [] },
@@ -59,7 +60,11 @@ describe('host messages', () => {
       { type: 'init', state: { ...init, extra: true } },
       { type: 'online', online: { status: 'online', handle: 'ada', peerId: 'pabc1234', color: 'pearl' } },
       { type: 'setup', setup: { status: 'installed' } },
-      { type: 'budget', credits: 0 },
+      { type: 'credits', credits: { used: -1, allowance: 1000, source: 'real' } },
+      { type: 'credits', credits: { used: 1, allowance: 0, source: 'real' } },
+      { type: 'credits', credits: { used: 1, allowance: 1000, source: 'billing' } },
+      { type: 'credits', credits: { used: 1, allowance: 1000, source: 'real', extra: 1 } },
+      { type: 'budget', credits: 100 },
       null,
     ];
     for (const message of bad) expect(isHostMessage(message), JSON.stringify(message)).toBe(false);

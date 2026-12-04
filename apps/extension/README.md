@@ -37,11 +37,15 @@ This version updates the recorder once (revision 2, adding the shell pass or fai
 - While Kiro works without events, the field stays restless: pumpkins wake on their own and rare scarecrows, crows and brutes appear. They hold no Code; they give essence, a dim frost mote that speeds up the nova. Essence is never shown as a number and is not on the leaderboard.
 - A failing test or shell command raises gravestones and a scarecrow climbs out; a passing one crumbles them. For shell commands the recorder keeps only pass or fail, never the command or output. Web and mcp tools grow seed-spitting pumpkins. Every four minutes of work bring half a minute of midnight.
 - Code comes only from harvesting what Kiro's real work spawns. In a git repository, line and commit contributions are added when Kiro stops; elsewhere, write tools count the lines they write. Only numbers are kept, never content.
-- Efficiency is Code per 100 Kiro credits.
+- Efficiency is Code per 100 Kiro credits, using the real credits of each turn when they are known.
 
-## Credits are model-weighted estimates
+## Kiro credits
 
-Kiro hooks carry no billing data, so the credits shown here are **model-weighted estimated credits**, not your real bill. A prompt costs 1.0 and a tool call 0.2, scaled by the active model: Opus ~2.2x, Sonnet and Auto 1.0x, Haiku and Lite 0.4x, unknown models 1.0x. The session budget is 100 by default; change it with the `kiroBoss.creditBudget` setting.
+The credits readout shows what is left of your monthly allowance (`kiroBoss.monthlyCredits`, 1000 by default, resetting on `kiroBoss.creditResetDay`) and how much you used since the reset. Past the allowance it says plainly how far over you are.
+
+The numbers come from the local Kiro session records on this machine, which hold the real credits of every finished turn. Other machines and the web are not included. Kiro Boss only reads the credit numbers and the session's model id from those records, never prompts or replies, and never writes, logs or sends them. The record format is not documented and may change.
+
+While a turn runs, its credits show as a model-weighted estimate (labeled "incl. estimate") until the real value is recorded and replaces it. Without local records the readout falls back to estimates, labeled "estimated": a prompt costs 1.0 and a tool call 0.2, scaled by the model (Opus ~2.2x, Sonnet and Auto 1.0x, Haiku and Lite 0.4x, unknown models 1.0x). The session's recorded model also picks the hero's weapon when it is known.
 
 ## Online (opt-in)
 
@@ -57,7 +61,8 @@ Only your handle, public key, spirit color, working state, strike style, duel we
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `kiroBoss.creditBudget` | `100` | Session budget in model-weighted estimated credits |
+| `kiroBoss.monthlyCredits` | `1000` | Monthly Kiro credit allowance |
+| `kiroBoss.creditResetDay` | `1` | Day of the month the credits reset |
 | `kiroBoss.whispers` | `true` | Show a small word next to each new pumpkin |
 | `kiroBoss.arenaUrl` | `wss://boss.flownie.com/ws` | Online arena address, used only after Sign-In |
 

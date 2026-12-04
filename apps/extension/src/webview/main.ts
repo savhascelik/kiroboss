@@ -129,7 +129,7 @@ function receive(message: HostMessage): void {
   switch (message.type) {
     case 'init': {
       const s = message.state;
-      hud.budget = s.budget;
+      hud.credits = s.credits;
       hud.model = s.model;
       live.setModel(s.model);
       setMuted(s.muted);
@@ -151,8 +151,8 @@ function receive(message: HostMessage): void {
       hud.model = message.model;
       live.setModel(message.model);
       return;
-    case 'budget':
-      hud.budget = message.credits;
+    case 'credits':
+      hud.credits = message.credits;
       return;
     case 'setup':
       setupCard.set(message.setup);

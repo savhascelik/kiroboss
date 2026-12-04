@@ -62,11 +62,18 @@
     "configuration": {
       "title": "Kiro Boss",
       "properties": {
-        "kiroBoss.creditBudget": {
+        "kiroBoss.monthlyCredits": {
           "type": "number",
-          "default": 100,
+          "default": 1000,
           "minimum": 1,
-          "description": "Session budget in model-weighted estimated credits. Hooks carry no billing data: every prompt and tool call spends a fixed cost scaled by the active model (heavy 2.2x, balanced and Auto 1.0x, light 0.4x)."
+          "description": "Your monthly Kiro credit allowance. Credits used are read from the local Kiro session records on this machine (other machines and the web are not included); without those records the panel shows model-weighted estimates."
+        },
+        "kiroBoss.creditResetDay": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 31,
+          "description": "Day of the month your Kiro credits reset. Shorter months use their last day."
         },
         "kiroBoss.whispers": {
           "type": "boolean",

@@ -37,9 +37,10 @@ export class Hud {
   }
   update(world: World, dt: number, budget: number, model: string | null): void {
     const { stats } = world;
-    const left = Math.max(0, budget - stats.creditsUsed);
-    this.credits.textContent = left.toFixed(1);
-    this.creditBar.style.transform = `scaleX(${Math.min(1, left / budget).toFixed(4)})`;
+    // Past the budget the readout says how far over it is instead of resting at a clamped 0.
+    const left = budget - stats.creditsUsed;
+    this.credits.textContent = left >= 0 ? left.toFixed(1) : `${(-left).toFixed(1)} over`;
+    this.creditBar.style.transform = `scaleX(${Math.min(1, Math.max(0, left) / budget).toFixed(4)})`;
     const noteKey = `${model}|${budget}`;
     if (noteKey !== this.noteKey) {
       this.noteKey = noteKey;

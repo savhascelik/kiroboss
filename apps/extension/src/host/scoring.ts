@@ -52,6 +52,12 @@ export class Scoring {
     this.flush();
     return true;
   }
+  /** Final Kiro credits of this window (real when known), added once. */
+  addCredits(credits: number): void {
+    if (!(credits > 0)) return;
+    this.pending = addTotals(this.pending, { points: 0, credits });
+    this.flush();
+  }
   /** Next `score.submit` payload while online; remembered as sent. Only one window submits. */
   takeSubmission(): ScoreTotals | null {
     this.flush();

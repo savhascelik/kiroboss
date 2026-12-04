@@ -13,6 +13,8 @@ export interface TagContext {
   ideModel: string | null;
   /** `chat.defaultModel` of the CLI settings. */
   cliModel: string | null;
+  /** The session's real model from Kiro's local record; preferred over the settings. */
+  sessionModel?: (sessionId: string) => string | null;
 }
 /**
  * Where an event came from. With no folder open, everything counts as this window's
@@ -32,13 +34,13 @@ export function tagEvent(event: KiroEvent, where: OriginClass, ctx: TagContext):
     return { ...withoutScoring(event), origin: 'other', scored: false };
   }
   if (where.origin === 'cli') {
-    const model = event.model ?? ctx.cliModel ?? undefined;
+    const model = event.model ?? ctx.sessionModel?.(event.sessionId) ?? ctx.cliModel ?? undefined;
     const base: KiroEvent = { ...withoutScoring(event), origin: 'self', host: 'cli', scored: ctx.eldest };
     if (model) base.model = model;
     if (ctx.eldest) base.credits = estimateCredits(event.trigger, model);
     return base;
   }
-  const model = event.model ?? ctx.ideModel ?? undefined;
+  const model = event.model ?? ctx.sessionModel?.(event.sessionId) ?? ctx.ideModel ?? undefined;
   const tagged: KiroEvent = { ...event, origin: 'self', scored: true, credits: estimateCredits(event.trigger, model) };
   if (model) tagged.model = model;
   return tagged;

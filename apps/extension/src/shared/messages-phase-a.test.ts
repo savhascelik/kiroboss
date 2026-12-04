@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isHostMessage, isWebviewMessage, type InitState } from './messages.js';
 const init: InitState = {
   version: '1.0.0',
-  budget: 100,
+  credits: { used: 0, allowance: 1000, source: 'estimated' },
   model: null,
   muted: true,
   demo: false,

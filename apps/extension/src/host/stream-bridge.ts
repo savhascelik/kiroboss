@@ -12,6 +12,8 @@ import { originFor, presenceWindows, tagEvent, type TagContext } from './tag.js'
  */
 export interface StreamBridgeOptions {
   models(): { ide: string | null; cli: string | null };
+  /** Real model of a session from Kiro's local record, when known. */
+  sessionModel(sessionId: string): string | null;
   onEvents(events: KiroEvent[]): void;
   onWindows(windows: WindowRef[]): void;
   /** The set of other live windows changed, so the eldest window may have changed. */
@@ -108,10 +110,12 @@ export class StreamBridge implements vscode.Disposable {
     const now = Date.now();
     const others = this.others.filter((o) => now - o.heartbeatAt <= WINDOW_STALE_MS);
     const models = this.options.models();
-    const ctx: TagContext = { eldest: this.registry?.isEldest() ?? true, ideModel: models.ide, cliModel: models.cli };
+    const ctx: TagContext = { eldest: this.registry?.isEldest() ?? true, ideModel: models.ide, cliModel: models.cli, sessionModel: this.options.sessionModel };
     const folders = windowFolders();
     const tagged: KiroEvent[] = [];
     for (const event of events) {
+      // Real credits come from the host's own reader only, never from a stream file.
+      if (event.trigger === 'CreditUsage') continue;
       const where = originFor(event.cwd, folders, others);
       if (where.origin === 'other') this.withSession.add(where.windowId);
       tagged.push(tagEvent(event, where, ctx));

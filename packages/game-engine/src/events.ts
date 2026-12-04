@@ -125,11 +125,25 @@ function markCommit(world: World, at: Vec2): void {
 
 /** Feeds one stream event into the world. Unknown or irrelevant events change nothing. */
 export function applyEvent(world: World, event: KiroEvent): void {
+  if (event.trigger === 'CreditUsage') {
+    settleCredits(world, event);
+    return;
+  }
   noteSeen(world, event);
   expireIdleSessions(world, event.at);
   applyTrigger(world, event);
   // Counted after the trigger, so the credits of the event that opens a round belong to that round.
   if (event.credits !== undefined && isScored(event)) world.stats.creditsUsed += event.credits;
+}
+
+/**
+ * The real credits of a finished turn replace that turn's estimate. Bookkeeping only:
+ * no hero, no spawn, and the session is not marked as seen, so it changes no rng draw.
+ */
+function settleCredits(world: World, event: KiroEvent): void {
+  if (!isScored(event) || event.credits === undefined) return;
+  const next = world.stats.creditsUsed + event.credits - (event.replaces ?? 0);
+  world.stats.creditsUsed = Math.max(0, Math.round(next * 1e4) / 1e4);
 }
 
 function applyTrigger(world: World, event: KiroEvent): void {

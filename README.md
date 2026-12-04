@@ -65,11 +65,17 @@ Only the full arena tab can leave the main window; the Activity Bar view stays w
 - Code is earned only by harvesting what Kiro's real work spawns. Player clicks, toys, dodges and the monsters that wake without an event never add Code. Stolen Code always comes back, so the total never goes down.
 - Essence and the round grade are local play measures. Neither is part of the efficiency metric or the leaderboard.
 - In a git repository, the recorder adds a line and commit contribution at `Stop` (computed in a detached background worker, so the hook stays fast). In a folder without git, write tools count the lines they write. Only numbers are kept, never content.
-- Efficiency is Code per 100 Kiro credits.
+- Efficiency is Code per 100 Kiro credits, using each turn's real credits when they are known.
 
-## Credits are model-weighted estimates
+## Kiro credits
 
-Kiro hooks carry no billing data, so the credit numbers in Kiro Boss are **model-weighted estimated credits**, not your real bill. Every prompt and tool event spends a fixed cost scaled by the model that was active:
+The credits readout shows what is left of the monthly allowance (`kiroBoss.monthlyCredits`, 1000 by default, resetting on `kiroBoss.creditResetDay`, default 1) and how much was used since the reset. Past the allowance it says plainly how far over it is; it never sits at a clamped 0.
+
+The numbers come from the local Kiro session records on this machine (`~/.kiro/sessions/`), which hold the real credits of every finished turn and the session's model. Other machines and the web are not included. A read-only reader in `packages/hook-core` tails each session's `messages.jsonl` by byte offset, decodes only `usage_summary` lines and keeps only their credit numbers, plus the `modelId` of `session.json`; CLI sessions are read from `sessions/cli/<id>.json` the same way. Prompts, replies and every other field are dropped and never stored, logged or sent. The record format is undocumented and may change; when it is missing or unreadable everything falls back to the estimates below, labeled "estimated".
+
+While a turn runs, its credits show as a model-weighted estimate (labeled "incl. estimate"). When the turn's real value is recorded, the extension host sends a `CreditUsage` event that replaces the estimate in the world, and adds the real value to the score totals once. The session's recorded model picks the hero's weapon when known, before the `kiroAgent.modelSelection` setting.
+
+The estimate spends a fixed cost per event, scaled by the model that was active:
 
 | Event | Base cost |
 | --- | --- |
@@ -84,7 +90,7 @@ Kiro hooks carry no billing data, so the credit numbers in Kiro Boss are **model
 | Haiku, Lite (and other light tiers) | 0.4x |
 | Unknown | 1.0x |
 
-The session budget defaults to 100 credits; change it with the `kiroBoss.creditBudget` setting. The credit tooltip in the HUD says the same.
+The credit tooltip in the HUD says where the numbers come from and what they leave out.
 
 ## Online arena (opt-in)
 

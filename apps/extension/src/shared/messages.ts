@@ -51,9 +51,19 @@ export interface WindowRef {
   windowId: string;
   folder?: string | null;
 }
+/**
+ * Kiro credits for the HUD. 'real': used this period, from Kiro's local session records on this
+ * machine; 'mixed': that plus estimates still waiting for their real value; 'estimated': no local
+ * records, so used is this window's model-weighted estimate.
+ */
+export interface CreditView {
+  used: number;
+  allowance: number;
+  source: 'real' | 'mixed' | 'estimated';
+}
 export interface InitState {
   version: string;
-  budget: number;
+  credits: CreditView;
   model: string | null;
   muted: boolean;
   demo: boolean;
@@ -70,7 +80,7 @@ export type HostMessage =
   /** At most 200, tagged with origin, scored, credits and model. */
   | { type: 'events'; events: KiroEvent[] }
   | { type: 'model'; model: string | null }
-  | { type: 'budget'; credits: number }
+  | { type: 'credits'; credits: CreditView }
   | { type: 'setup'; setup: SetupState }
   | { type: 'windows'; windows: WindowRef[] }
   | { type: 'online'; online: OnlineState }
@@ -146,12 +156,22 @@ export function isOnlineState(value: unknown): value is OnlineState {
   }
 }
 
+export function isCreditView(value: unknown): value is CreditView {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, ['used', 'allowance', 'source']) &&
+    isNum(value.used, 0, 1e9) &&
+    isNum(value.allowance, 1, 1e9) &&
+    oneOf(['real', 'mixed', 'estimated'] as const, value.source)
+  );
+}
+
 function isInitState(value: unknown): value is InitState {
   return (
     isRecord(value) &&
-    hasExactKeys(value, ['version', 'budget', 'model', 'muted', 'demo', 'setup', 'online', 'windows', 'fullTab', 'whispers']) &&
+    hasExactKeys(value, ['version', 'credits', 'model', 'muted', 'demo', 'setup', 'online', 'windows', 'fullTab', 'whispers']) &&
     isText(value.version) &&
-    isNum(value.budget, 0.0001, 1e9) &&
+    isCreditView(value.credits) &&
     isModel(value.model) &&
     isBool(value.muted) &&
     isBool(value.demo) &&
@@ -173,8 +193,8 @@ export function isHostMessage(value: unknown): value is HostMessage {
       return only(m, 'events') && isArrayOf(m.events, MAX_EVENTS_PER_MESSAGE, isKiroEvent);
     case 'model':
       return only(m, 'model') && isModel(m.model);
-    case 'budget':
-      return only(m, 'credits') && isNum(m.credits, 0.0001, 1e9);
+    case 'credits':
+      return only(m, 'credits') && isCreditView(m.credits);
     case 'setup':
       return only(m, 'setup') && isSetupState(m.setup);
     case 'windows':

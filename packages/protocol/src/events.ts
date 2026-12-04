@@ -9,8 +9,11 @@ export const STREAM_VERSION = 1;
 
 export const TRIGGERS = ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Stop'] as const;
 export type Trigger = (typeof TRIGGERS)[number];
-/** Hook triggers plus the line the background git worker appends after a Stop. */
-export const STREAM_TRIGGERS = [...TRIGGERS, 'GitContribution'] as const;
+/**
+ * Hook triggers, the line the background git worker appends after a Stop, and the real
+ * credits of a finished turn (added by the extension host only, never read from a stream file).
+ */
+export const STREAM_TRIGGERS = [...TRIGGERS, 'GitContribution', 'CreditUsage'] as const;
 export type StreamTrigger = (typeof STREAM_TRIGGERS)[number];
 
 export type TestOutcome = 'pass' | 'fail';
@@ -49,8 +52,10 @@ export interface KiroEvent {
   commits?: number;
   /** Model id, when a source for it is known. */
   model?: string;
-  /** Model-weighted estimated credits attributed to this event. */
+  /** Model-weighted estimated credits of this event; on CreditUsage the real credits of the turn. */
   credits?: number;
+  /** CreditUsage only: the estimated credits of the turn that the real value replaces. */
+  replaces?: number;
   host?: SessionHost;
   /** Set by the extension host, never by the recorder. */
   origin?: EventOrigin;
@@ -89,6 +94,9 @@ export function isKiroEvent(value: unknown): value is KiroEvent {
     return false;
   }
   if (value.credits !== undefined && !(typeof value.credits === 'number' && value.credits >= 0)) {
+    return false;
+  }
+  if (value.replaces !== undefined && !(typeof value.replaces === 'number' && Number.isFinite(value.replaces) && value.replaces >= 0)) {
     return false;
   }
   if (value.commits !== undefined && !(Number.isInteger(value.commits) && (value.commits as number) >= 0)) {

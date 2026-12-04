@@ -10,7 +10,7 @@ const dist = resolve(root, 'dist');
 const previewDir = join(dist, 'preview');
 const fullTab = process.argv.includes('--full');
 const shim = `(() => {
-  const init = { version: '1.0.0', budget: 100, model: 'auto', muted: true, demo: true,
+  const init = { version: '1.0.0', credits: { used: 0, allowance: 1000, source: 'estimated' }, model: 'auto', muted: true, demo: true,
     setup: { status: 'needs-consent', paths: ['C:/Users/you/.kiro/hooks/kiro-boss.json', 'C:/Users/you/.kiro/kiro-boss/recorder.mjs'] },
     online: { status: 'off' }, windows: [], fullTab: ${fullTab} };
   window.acquireVsCodeApi = () => ({

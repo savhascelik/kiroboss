@@ -89,7 +89,8 @@ export function bestMoment(moments: readonly RoundMoment[], floorTick: number): 
 function summaryTotals(world: World): Pick<RoundSummary, 'code' | 'credits' | 'efficiency' | 'harvests'> {
   const { stats, round } = world;
   const code = stats.code + stats.pendingCode - round.startCode;
-  const credits = Math.round((stats.creditsUsed - round.startCredits) * 100) / 100;
+  // A real value that replaces an earlier round's estimate may lower the total; a round never costs less than 0.
+  const credits = Math.max(0, Math.round((stats.creditsUsed - round.startCredits) * 100) / 100);
   return {
     code,
     credits,

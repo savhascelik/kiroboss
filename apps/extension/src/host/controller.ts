@@ -3,7 +3,8 @@ import { ARENA_URL, isOnlineColor, matches, HANDLE_PATTERN, type OnlineColor } f
 import * as vscode from 'vscode';
 import type { HostMessage, InitState, OnlineState, SetupState, WebviewMessage } from '../shared/messages.js';
 import { ArenaLink } from './arena-link.js';
-import { readArenaUrl, readBudget, readWhispers, watchBudget, watchWhispers } from './credits.js';
+import { CreditFeed } from './credit-feed.js';
+import { readAllowance, readArenaUrl, readResetDay, readWhispers, watchCredits, watchWhispers } from './credits.js';
 import { loadIdentity, type Identity } from './identity.js';
 import { ModelSource } from './model-source.js';
 import { ScoreFile } from './score-store.js';
@@ -28,6 +29,7 @@ export class Controller implements vscode.Disposable {
   readonly setup: Setup;
   private readonly models: ModelSource;
   private readonly bridge: StreamBridge;
+  private readonly credits: CreditFeed;
   private readonly link: ArenaLink;
   private readonly scoring: Scoring;
   private readonly status: StatusItem;
@@ -54,9 +56,18 @@ export class Controller implements vscode.Disposable {
     const recorder = vscode.Uri.joinPath(context.extensionUri, 'dist', 'recorder.mjs').fsPath;
     this.setup = new Setup(context, recorder, (setup) => this.onSetup(setup));
     this.models = new ModelSource((model) => this.views.broadcast({ type: 'model', model }));
+    this.credits = new CreditFeed({
+      allowance: readAllowance,
+      resetDay: readResetDay,
+      onUsage: (events) => this.views.broadcast({ type: 'events', events }),
+      onSettled: (credits) => this.scoring.addCredits(credits),
+      onView: (credits) => this.views.broadcast({ type: 'credits', credits }),
+    });
     this.bridge = new StreamBridge({
       models: () => ({ ide: this.models.ide, cli: this.models.cli }),
+      sessionModel: (sessionId) => this.credits.modelOf(sessionId),
       onEvents: (events) => {
+        this.credits.note(events);
         this.views.broadcast({ type: 'events', events });
         this.noteUnseen(events.length);
       },
@@ -83,7 +94,7 @@ export class Controller implements vscode.Disposable {
       this.models,
       this.bridge,
       this.status,
-      watchBudget((credits) => this.views.broadcast({ type: 'budget', credits })),
+      watchCredits(() => this.credits.reconfigure()),
       watchWhispers((on) => this.views.broadcast({ type: 'whispers', on })),
       vscode.workspace.onDidGrantWorkspaceTrust(() => this.setup.refresh()),
     );
@@ -120,7 +131,7 @@ export class Controller implements vscode.Disposable {
     const stored = this.context.globalState.get<boolean>(DEMO_KEY);
     return {
       version: String(this.context.extension.packageJSON.version ?? '1.0.0'),
-      budget: readBudget(),
+      credits: this.credits.view,
       model: this.models.ide,
       muted: this.muted,
       demo: stored ?? !this.setup.active,
@@ -168,6 +179,7 @@ export class Controller implements vscode.Disposable {
   }
   private onTick(): void {
     this.syncOnline();
+    this.credits.tick();
     this.scoring.flush();
     if (!this.link.ready || Date.now() - this.lastSubmit < SUBMIT_EVERY_MS) return;
     this.lastSubmit = Date.now();
@@ -207,7 +219,8 @@ export class Controller implements vscode.Disposable {
         this.link.send(message.message);
         return;
       case 'stats':
-        this.scoring.report(view.id, { code: message.code, credits: message.credits });
+        // Credits reach the score from the credit feed (real when known), so the world report adds Code only.
+        this.scoring.report(view.id, { code: message.code, credits: 0 });
         this.status.setCode(this.scoring.sessionCode);
         return;
       case 'setMuted':

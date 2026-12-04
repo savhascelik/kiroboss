@@ -17,6 +17,12 @@ describe('tagEvent', () => {
     expect(tagEvent({ ...prompt, model: 'model-mini' }, { origin: 'self' }, ctx).credits).toBe(0.4);
     expect(tagEvent({ ...tool, trigger: 'Stop' }, { origin: 'self' }, ctx).credits).toBe(0);
   });
+  it('prefers the session model from the local record over the settings', () => {
+    const sessionModel = (id: string) => (id === 'sess_a' ? 'model-mini' : null);
+    expect(tagEvent(prompt, { origin: 'self' }, { ...ctx, sessionModel })).toMatchObject({ model: 'model-mini', credits: 0.4 });
+    expect(tagEvent({ ...prompt, sessionId: 'sess_b' }, { origin: 'self' }, { ...ctx, sessionModel }).model).toBe('model-large');
+    expect(tagEvent(prompt, { origin: 'cli' }, { ...ctx, sessionModel: () => 'model-large' }).model).toBe('model-large');
+  });
   it('shows other windows unscored and without credits', () => {
     const t = tagEvent(prompt, { origin: 'other', windowId: 'w2' }, ctx);
     expect(t).toMatchObject({ origin: 'other', scored: false });
